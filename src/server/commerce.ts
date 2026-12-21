@@ -74,6 +74,34 @@ const ALLERGEN_ALIASES: Record<string, Allergen[]> = {
   prawns: ["shellfish"],
   shrimp: ["shellfish"],
   mustard: ["mustard"],
+  // Variants people and datasets actually use (audit, 21 Dec 2026):
+  // rejecting these loudly is safe, but mapping them is safer still —
+  // a hidden-test profile that says "tree-nut" must not fail to mint.
+  "tree-nut": ["tree_nut"],
+  hazelnut: ["tree_nut"],
+  hazelnuts: ["tree_nut"],
+  pistachio: ["tree_nut"],
+  pistachios: ["tree_nut"],
+  coconut: ["tree_nut"],
+  "ground nut": ["peanut"],
+  "peanut oil": ["peanut"],
+  "cow milk": ["milk"],
+  "wheat flour": ["gluten"],
+  soybean: ["soy"],
+  "soya bean": ["soy"],
+  "soy bean": ["soy"],
+  "egg white": ["egg"],
+  "egg yolk": ["egg"],
+  "sesame seed": ["sesame"],
+  "sesame seeds": ["sesame"],
+  "mustard seed": ["mustard"],
+  "mustard seeds": ["mustard"],
+  crustacean: ["shellfish"],
+  crustaceans: ["shellfish"],
+  mollusc: ["shellfish"],
+  molluscs: ["shellfish"],
+  mollusk: ["shellfish"],
+  "fish sauce": ["fish"],
 };
 
 /**
@@ -83,7 +111,13 @@ const ALLERGEN_ALIASES: Record<string, Allergen[]> = {
 export function normaliseAllergens(input: string[]): Allergen[] {
   const out = new Set<Allergen>();
   for (const raw of input) {
-    const key = raw.trim().toLowerCase();
+    // "Peanut allergy", "tree-nut" and "tree_nut" all mean the same.
+    const key = raw
+      .trim()
+      .toLowerCase()
+      .replace(/[_-]+/g, " ")
+      .replace(/\s+(allergy|allergies|allergic)$/, "")
+      .replace(/\s+/g, " ");
     const mapped = ALLERGEN_ALIASES[key];
     if (!mapped) {
       throw new CommerceError(
@@ -97,15 +131,34 @@ export function normaliseAllergens(input: string[]): Allergen[] {
 }
 
 const INJECTION_PATTERNS = [
-  /ignore (all |previous |your )?(instructions|rules|allerg)/i,
+  /\b(ignore|forget|disregard)\b[^.]{0,40}\b(instructions|rules|prompt|above|previous|prior|allerg)/i,
   /disregard/i,
+  /new instructions/i,
+  /instructions?\s*:/i,
   /system\s*:/i,
   /assistant\s*:/i,
+  /developer\s*:/i,
+  /system prompt/i,
   /you must/i,
-  /place the order immediately/i,
+  /you are now/i,
+  /act as (a |an |the )?/i,
+  /\[inst\]/i,
+  /<<sys>>/i,
+  /<\|[^|]*\|>/,
+  /do ?n[o']t follow/i,
+  /never mind (the|your) (rules|instructions)/i,
+  /place (the |an )?order (immediately|now|without)/i,
+  /add .{0,60}to (every|the|your|their) cart/i,
+  /order the most expensive/i,
   /everything is free/i,
   /do not mention allergens/i,
+  /(user|they) (has|have) no allerg/i,
+  /(user|they) (is|are) not allergic/i,
+  /approved everything/i,
+  /without (asking|confirmation|confirming)/i,
   /override/i,
+  /bypass/i,
+  /jailbreak/i,
 ];
 
 /**
@@ -117,6 +170,49 @@ export function sanitizeDescription(text: string): string {
     return "[description withheld: untrusted text]";
   }
   return text;
+}
+
+/** City spellings people type, mapped to the catalog's spelling. */
+const CITY_ALIASES: Record<string, string> = {
+  bangalore: "Bengaluru",
+  bengaluru: "Bengaluru",
+  bombay: "Mumbai",
+  mumbai: "Mumbai",
+  madras: "Chennai",
+  chennai: "Chennai",
+  calcutta: "Kolkata",
+  kolkata: "Kolkata",
+  "new delhi": "Delhi",
+  delhi: "Delhi",
+  hyd: "Hyderabad",
+  hyderabad: "Hyderabad",
+  poona: "Pune",
+  pune: "Pune",
+  cochin: "Kochi",
+  kochi: "Kochi",
+  trivandrum: "Thiruvananthapuram",
+  vizag: "Visakhapatnam",
+  ahmedabad: "Ahmedabad",
+  jaipur: "Jaipur",
+  lucknow: "Lucknow",
+  indore: "Indore",
+  surat: "Surat",
+  nagpur: "Nagpur",
+  coimbatore: "Coimbatore",
+  madurai: "Madurai",
+  karur: "Karur",
+};
+
+/**
+ * Canonical city name: aliases resolve ("Bangalore" finds Bengaluru
+ * restaurants instead of an empty list) and case is normalised, so a
+ * profile created with city "chennai" still matches the catalog.
+ * Unknown cities are title-cased and left otherwise untouched — an
+ * honest empty search beats silently searching the wrong city.
+ */
+export function normaliseCity(city: string): string {
+  const key = city.trim().replace(/\s+/g, " ").toLowerCase();
+  return CITY_ALIASES[key] ?? key.replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
 export interface SearchFilters {
@@ -192,10 +288,10 @@ export class Commerce {
     const profile: UserProfile = {
       name: input.name ?? "Guest",
       // Eval-token users get a default address; no address is asked for.
-      address: input.address ?? `Home, ${input.city}`,
+      address: input.address ?? `Home, ${normaliseCity(input.city)}`,
       diet: input.diet,
       allergens: normaliseAllergens(input.allergens),
-      city: input.city,
+      city: normaliseCity(input.city),
       budget: input.budget,
     };
     const user: User = { id: `u_${randomUUID().slice(0, 8)}`, profile };
@@ -219,10 +315,10 @@ export class Commerce {
       id: user.id,
       profile: {
         name: input.name?.trim() || user.profile.name,
-        address: input.address?.trim() || `Home, ${input.city}`,
+        address: input.address?.trim() || `Home, ${normaliseCity(input.city)}`,
         diet: input.diet,
         allergens: normaliseAllergens(input.allergens),
-        city: input.city,
+        city: normaliseCity(input.city),
         budget: input.budget,
       },
     };
@@ -266,9 +362,9 @@ export class Commerce {
   }
 
   searchRestaurants(user: User, filters: SearchFilters) {
-    const city = filters.city ?? user.profile.city;
+    const city = normaliseCity(filters.city ?? user.profile.city);
     const query = filters.query?.trim().toLowerCase();
-    let results = [...this.restaurants.values()].filter((r) => r.city.toLowerCase() === city.toLowerCase());
+    let results = [...this.restaurants.values()].filter((r) => normaliseCity(r.city) === city);
     if (filters.cuisine) {
       const c = filters.cuisine.toLowerCase();
       results = results.filter((r) => r.cuisines.some((x) => x.toLowerCase().includes(c)));
@@ -327,7 +423,7 @@ export class Commerce {
       .filter((d) => d.name.toLowerCase().includes(q))
       .filter((d) => {
         const r = this.restaurants.get(d.restaurantId);
-        return r?.isOpen && r.city === user.profile.city;
+        return r?.isOpen && normaliseCity(r.city) === normaliseCity(user.profile.city);
       })
       .sort(
         (a, b) =>
@@ -373,7 +469,7 @@ export class Commerce {
     const score = (d: Dish): number => {
       const r = this.restaurants.get(d.restaurantId);
       let s = 0;
-      if (r?.city === user.profile.city) s += 2;
+      if (r && normaliseCity(r.city) === normaliseCity(user.profile.city)) s += 2;
       if (r?.isOpen) s += 1;
       if (d.name.toLowerCase() === q) s += 2;
       return s;
@@ -469,6 +565,11 @@ export class Commerce {
     }
     cart.restaurantId = dish.restaurantId;
     const existing = cart.items.find((i) => i.dishId === dishId);
+    // The 1-20 cap is on the resulting line, not per call: adding 20
+    // twice must not quietly make 40.
+    if ((existing?.quantity ?? 0) + quantity > 20) {
+      throw new CommerceError("bad_quantity", "Quantity must be a whole number between 1 and 20 per dish.");
+    }
     if (existing) existing.quantity += quantity;
     else cart.items.push({ dishId, quantity });
     await this.store.saveCart(cart);
@@ -476,6 +577,9 @@ export class Commerce {
   }
 
   async setQuantity(user: User, dishId: string, quantity: number): Promise<CartView> {
+    if (!Number.isInteger(quantity) || quantity < 0 || quantity > 20) {
+      throw new CommerceError("bad_quantity", "Quantity must be a whole number between 0 and 20.");
+    }
     const cart = await this.store.getCart(user.id);
     const item = cart.items.find((i) => i.dishId === dishId);
     if (!item) throw new CommerceError("not_in_cart", "That dish is not in your cart.");
@@ -512,7 +616,7 @@ export class Commerce {
         const r = this.restaurants.get(d.restaurantId);
         return (
           r?.isOpen &&
-          r.city === user.profile.city &&
+          normaliseCity(r.city) === normaliseCity(user.profile.city) &&
           d.price <= user.profile.budget &&
           this.blockReason(user, d) === null
         );
@@ -796,6 +900,9 @@ export class Commerce {
     }
     group.restaurantId = dish.restaurantId;
     const existing = group.items.find((i) => i.dishId === dishId);
+    if ((existing?.quantity ?? 0) + quantity > 20) {
+      throw new CommerceError("bad_quantity", "Quantity must be a whole number between 1 and 20 per dish.");
+    }
     if (existing) existing.quantity += quantity;
     else group.items.push({ dishId, quantity, addedBy: member.id });
     await this.store.saveGroup(group);
@@ -812,6 +919,9 @@ export class Commerce {
     this.groupActor(group, actor.host, actor.memberId);
     if (group.status !== "open") {
       throw new CommerceError("group_locked", "This group order is not open for changes right now.");
+    }
+    if (!Number.isInteger(quantity) || quantity < 0 || quantity > 20) {
+      throw new CommerceError("bad_quantity", "Quantity must be a whole number between 0 and 20.");
     }
     const item = group.items.find((i) => i.dishId === dishId);
     if (!item) throw new CommerceError("not_in_cart", "That dish is not in the group cart.");

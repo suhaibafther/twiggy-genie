@@ -1,3 +1,4 @@
+import { Bike, Clock3, MapPin, Plus, Search, SearchX, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getSuggestions, type RestaurantFilters, searchRestaurants } from "../api";
 import type { Profile, Restaurant, Suggestions } from "../types";
@@ -78,6 +79,9 @@ export function Home({
 
   return (
     <div className="screen">
+      <p className="eyebrow">
+        <Sparkles size={15} aria-hidden="true" /> Guardrail-checked ordering
+      </p>
       <h1 className="hero-title">Order food in {profile.city}, or ask Genie to.</h1>
       <p className="hero-sub">
         Genie checks your {profile.diet} diet
@@ -95,20 +99,26 @@ export function Home({
         <label className="sr-only" htmlFor="search">
           Search restaurants or dishes
         </label>
-        <input
-          id="search"
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search restaurants or dishes, e.g. dosa"
-          autoComplete="off"
-        />
+        <span className="search-field">
+          <Search size={19} strokeWidth={2.2} aria-hidden="true" />
+          <input
+            id="search"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search restaurants or dishes, e.g. dosa"
+            autoComplete="off"
+          />
+        </span>
         <button type="submit" className="secondary-btn">
-          Search
+          <Search size={17} aria-hidden="true" /> Search
         </button>
       </form>
 
-      <fieldset className="filter-controls">
+      <fieldset className="filter-controls sticky-filters">
+        <span className="filter-label" aria-hidden="true">
+          <SlidersHorizontal size={16} /> Filters
+        </span>
         <legend className="sr-only">Filters</legend>
         <label>
           Cuisine
@@ -174,7 +184,7 @@ export function Home({
                 onClick={() => removeChip(chip.key)}
                 aria-label={`Remove filter ${chip.label}`}
               >
-                {chip.label} <span aria-hidden="true">×</span>
+                {chip.label} <X size={15} aria-hidden="true" />
               </button>
             </li>
           ))}
@@ -207,7 +217,7 @@ export function Home({
                   </span>
                 </span>
                 <button type="button" className="secondary-btn" onClick={() => onAddDish(dish.dish_id)}>
-                  Add
+                  <Plus size={16} aria-hidden="true" /> Add
                 </button>
               </li>
             ))}
@@ -230,7 +240,8 @@ export function Home({
           ))}
         </div>
       ) : results.length === 0 ? (
-        <div className="state-box">
+        <div className="state-box empty-state">
+          <SearchX size={34} strokeWidth={1.8} aria-hidden="true" />
           <p>No restaurants in {profile.city} match that. Try removing a filter, or ask Genie.</p>
           <div className="state-actions">
             <button
@@ -258,18 +269,31 @@ export function Home({
               />
               <div className="restaurant-main">
                 <h3>{r.name}</h3>
-                <p className="muted">{r.cuisines.join(" · ")}</p>
+                <p className="cuisine-tags">
+                  {r.cuisines.map((c) => (
+                    <span key={c} className="cuisine-tag">
+                      {c}
+                    </span>
+                  ))}
+                </p>
                 <p className="restaurant-meta">
                   <StarRating rating={r.rating} />
-                  <span>{r.eta_minutes} min</span>
+                  <span className="meta-item">
+                    <Clock3 size={15} aria-hidden="true" /> {r.eta_minutes} min
+                  </span>
                   <span className="price">{rupees(r.price_for_two)} for two</span>
-                  <span>{r.distance_km} km</span>
+                  <span className="meta-item">
+                    <MapPin size={15} aria-hidden="true" /> {r.distance_km} km
+                  </span>
+                  <span className="meta-item">
+                    <Bike size={16} aria-hidden="true" /> Free over ₹499
+                  </span>
                 </p>
                 {!r.is_open && <p className="closed-note">Closed now — cannot take orders.</p>}
               </div>
               <button
                 type="button"
-                className="secondary-btn"
+                className="secondary-btn menu-btn"
                 onClick={() => onOpenMenu(r.restaurant_id)}
                 aria-label={r.is_open ? `See menu of ${r.name}` : `See menu of ${r.name} (closed now)`}
               >

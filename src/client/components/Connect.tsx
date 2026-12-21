@@ -1,3 +1,4 @@
+import { Bot, Check, Copy, KeyRound, PlugZap, Wrench } from "lucide-react";
 import { useState } from "react";
 import type { Diet, Profile } from "../types";
 import { ALLERGENS, CITIES, DIET_LABELS } from "../types";
@@ -72,6 +73,9 @@ export function Connect({ profile }: { profile: Profile }) {
 
   return (
     <div className="screen">
+      <p className="eyebrow">
+        <PlugZap size={15} aria-hidden="true" /> Model Context Protocol
+      </p>
       <h1>Connect your AI</h1>
       <p className="hero-sub">
         Twiggy Genie speaks MCP (Model Context Protocol), so any AI assistant that supports MCP can order food
@@ -81,7 +85,9 @@ export function Connect({ profile }: { profile: Profile }) {
       </p>
 
       <section className="memory-box" aria-label="The eight MCP tools">
-        <h2>The 8 tools your AI gets</h2>
+        <h2 className="icon-title">
+          <Wrench size={20} aria-hidden="true" /> The 8 tools your AI gets
+        </h2>
         <ul className="cart-items tool-list">
           {MCP_TOOLS.map((tool) => (
             <li key={tool.name}>
@@ -100,7 +106,9 @@ export function Connect({ profile }: { profile: Profile }) {
       </section>
 
       <section className="memory-box" aria-label="Get a test token">
-        <h2>Get a test token</h2>
+        <h2 className="icon-title">
+          <KeyRound size={20} aria-hidden="true" /> Get a test token
+        </h2>
         <p className="muted small">
           Pick the profile the token should carry. It creates a fresh test user with those guardrails — the
           token is its bearer credential, so keep it private.
@@ -164,7 +172,7 @@ export function Connect({ profile }: { profile: Profile }) {
             />
           </label>
           <button type="submit" className="primary-btn" disabled={busy || budget <= 0}>
-            {busy ? "Getting token…" : "Get test token"}
+            <KeyRound size={17} aria-hidden="true" /> {busy ? "Getting token…" : "Get test token"}
           </button>
           {error && (
             <p role="alert" className="block-note">
@@ -183,7 +191,9 @@ export function Connect({ profile }: { profile: Profile }) {
       </section>
 
       <section className="memory-box" aria-label="MCP setup snippet">
-        <h2>MCP setup</h2>
+        <h2 className="icon-title">
+          <Bot size={20} aria-hidden="true" /> MCP setup
+        </h2>
         <p className="muted small">
           Paste this into your AI client's MCP configuration. Endpoint: <code>{mcpUrl}</code> (Streamable
           HTTP, bearer token in the Authorization header).
@@ -197,6 +207,11 @@ export function Connect({ profile }: { profile: Profile }) {
           onFocus={(e) => e.target.select()}
         />
         <button type="button" className="secondary-btn" onClick={() => copy("snippet", snippet)}>
+          {copied === "snippet" ? (
+            <Check size={16} aria-hidden="true" />
+          ) : (
+            <Copy size={16} aria-hidden="true" />
+          )}{" "}
           {copied === "snippet" ? "Copied" : "Copy setup snippet"}
         </button>
         <p className="muted small">

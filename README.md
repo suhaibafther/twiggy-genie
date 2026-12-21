@@ -81,9 +81,9 @@ those flags yourself.
 |---|---|
 | 0. Dataset inspection | Done — no official dataset uploaded yet; generated seed (120 restaurants, 3,000 dishes, labelled) behind one adapter in `src/server/data.ts` |
 | 1. Commerce core, contract, safety rules | Done — tests, MCP client test and evals pass (below) |
-| 2. Official data + Postgres persistence | Done in code — official JSON/CSV loader with zod validation in `src/server/data.ts` (fixture-tested), Postgres `Store` selected by `DATABASE_URL`, restart test proves token/order/cart/session survive. Still missing outside the code: the official dataset itself (generated seed still in use, labelled) and a hosted Postgres account/`DATABASE_URL` for the live link |
+| 2. Official data + Postgres persistence | Done in code — official JSON/CSV loader with zod validation in `src/server/data.ts` (fixture-tested), Postgres `Store` selected by `DATABASE_URL`, restart test proves token/order/cart/session survive. Live link runs on hosted Neon Postgres (`store:"postgres"` in `/api/health`, verified 21 Dec). Still missing outside the code: the official dataset itself (generated seed still in use, labelled; support asked, no reply yet) |
 | 3. LLM agent (NVIDIA default) | Code + mocked tests done — tool-calling agent behind the same session safety rules, `place_order` intercepted in code, per-session/per-IP rate caps, 429/timeout fallback to rule-based with visible mode. Default provider switched from Gemini to NVIDIA free API on 21 Dec 2026 after live Gemini calls timed out; GLM-5.3-Flash was the first NVIDIA choice but timed out at 60s on live chat, so the default model is `nvidia/nemotron-3.5-lightning-30b-a3b`, verified working live with tool calls (~16.5s turn). Gemini/GLM remain env-configurable. Real-model eval numbers still pending an eval-environment key, so none are claimed (see eval results) |
-| 4. Designed UI (React/Vite) | Done — home, menu, chat+cart, tracking and profile screens served by the same Express service; wireframes in [WIREFRAMES.md](WIREFRAMES.md), screenshot + axe design gate below |
+| 4. Designed UI (React/Vite) | Done + premium redesign 21 Dec — Lucide icon system, refined ink/cream/leaf/beet/copper palette (WCAG AA computed), glass header/cart, chat thinking state + markdown + starter chips; home, menu, chat+cart, tracking, profile, group and connect screens; wireframes in [WIREFRAMES.md](WIREFRAMES.md), screenshot + axe design gate below (0 violations, 360/1440) |
 | 5. Bonus | All 7 shipped in prompt order, each with tests (below) |
 
 ## Bonus features (Phase 5, all shipped)
@@ -144,12 +144,18 @@ below it. Chat is reachable from every screen.
 
 The signature element is a steel tiffin beside the cart: one tier
 per dish up to four, then "+N more", animating only a dish dropping
-in and the clasp closing on a confirmed order. Palette is exactly
-steel `#F4F7F6`, surface `#FFFFFF`, ink `#152321`, leaf `#0F6B4F`,
-beet `#B01E5A`, turmeric `#F2B705` (ink text only), chilli
-`#B3261E` (blocks/errors only); every text pair passes WCAG AA
-(computed ratios are documented at the top of
-`src/client/styles.css`, weakest pair 6.02:1). Type is Anek Latin /
+in and the clasp closing on a confirmed order. Premium redesign
+(21 Dec): Lucide stroke icons throughout (nav, search, cart, diet,
+ETA, tracking stepper, chat tool calls, voice, group, connect),
+refined corporate palette — ink `#0E1F1A`, cream `#FBF6EC`, deep
+green `#073B2C`, leaf `#0B5D43`, beet `#9E174E`, copper `#9A4A08`,
+amber `#F0B429` (ink text only), chilli `#A61C14` (blocks/errors
+only) — with subtle gradients, soft shadows and glassy sticky
+header/cart; every text pair passes WCAG AA (computed ratios in the
+premium layer of `src/client/styles.css`, weakest text pair
+6.26:1). Chat shows a thinking shimmer with live tool-call steps,
+renders markdown safely (bold/lists, no raw `**`), and offers
+starter chips including Hinglish/Tanglish. Type is Anek Latin /
 Tamil / Devanagari (Ek Type, SIL OFL 1.1), bundled by Vite at build
 time from the `@fontsource-variable/anek-*` npm packages (imported in
 `src/client/main.tsx`; licence in `public/fonts/OFL.txt`) — no binary
@@ -199,7 +205,7 @@ first Connect-page screenshot showed the 8-tool list overlapping at
 the list became stacked rows and the snippet a read-only textarea,
 then the gate re-ran at 0 violations.
 
-Full test suite: **58 tests** (`npm test`), MCP client test
+Full test suite: **62 tests** (`npm test`), MCP client test
 **16/16**, typecheck (server + client), Biome lint, and build all
 pass. See [WALKTHROUGH.md](WALKTHROUGH.md) for the study map.
 
@@ -223,4 +229,4 @@ numbers are pending an eval-environment key.
 
 ## Architecture
 
-See [ARCHITECTURE.md](ARCHITECTURE.md).
+See [ARCHITECTURE.md](ARCHITECTURE.md). See [COVERAGE.md](COVERAGE.md) for the requirement-by-requirement audit against the full problem statement (contract, M1–M6, bonus, submission checklist).

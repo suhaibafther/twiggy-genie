@@ -1,3 +1,4 @@
+import { Heart, Leaf, Save, ShieldCheck, Trash2, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { clearMemory, getMemory } from "../api";
 import type { Diet, PreferenceMemory, Profile as ProfileData } from "../types";
@@ -32,6 +33,9 @@ export function Profile({
 
   return (
     <div className="screen">
+      <p className="eyebrow">
+        <ShieldCheck size={15} aria-hidden="true" /> Enforced in code
+      </p>
       <h1>Your profile and guardrails</h1>
       <p className="hero-sub">
         These settings are enforced in code on every menu, cart and order — in this UI, in Genie chat, and for
@@ -75,7 +79,9 @@ export function Profile({
           />
         </label>
         <fieldset>
-          <legend>Diet</legend>
+          <legend>
+            <Leaf size={16} aria-hidden="true" /> Diet
+          </legend>
           <div className="radio-row">
             {(Object.keys(DIET_LABELS) as Diet[]).map((diet) => (
               <label key={diet} className="check-label">
@@ -92,7 +98,9 @@ export function Profile({
           </div>
         </fieldset>
         <fieldset>
-          <legend>Allergens to block</legend>
+          <legend>
+            <ShieldCheck size={16} aria-hidden="true" /> Allergens to block
+          </legend>
           <div className="check-grid">
             {ALLERGENS.map((allergen) => (
               <label key={allergen} className="check-label">
@@ -107,7 +115,9 @@ export function Profile({
           </div>
         </fieldset>
         <label>
-          Default budget (₹)
+          <span className="field-label">
+            <Wallet size={16} aria-hidden="true" /> Default budget (₹)
+          </span>
           <input
             type="number"
             min={1}
@@ -122,7 +132,7 @@ export function Profile({
           </span>
         </label>
         <button type="submit" className="primary-btn" disabled={saving || draft.budget <= 0}>
-          {saving ? "Saving…" : "Save profile"}
+          <Save size={17} aria-hidden="true" /> {saving ? "Saving…" : "Save profile"}
         </button>
         <p className="muted small">
           Saving a stricter profile never silently edits your cart. If something in it is now blocked, preview
@@ -131,7 +141,9 @@ export function Profile({
       </form>
 
       <section className="memory-box" aria-label="Preference memory">
-        <h2>What Genie remembers</h2>
+        <h2 className="icon-title">
+          <Heart size={20} aria-hidden="true" /> What Genie remembers
+        </h2>
         <p className="muted small">
           Favourites are learned from your past orders. Say “my usual” in chat and Genie adds your top dish —
           re-checked against your current diet and allergens first.
@@ -186,7 +198,7 @@ export function Profile({
             </p>
           ) : (
             <button type="button" className="secondary-btn" onClick={() => setConfirmClear(true)}>
-              Clear preference memory
+              <Trash2 size={16} aria-hidden="true" /> Clear preference memory
             </button>
           ))}
       </section>

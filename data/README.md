@@ -3,8 +3,8 @@
 Phase 0 and Phase 2 checks (21 Dec 2026): this folder had no official
 dataset, only this README. Until the official files are added here,
 the app uses a clearly labelled generated seed (120 restaurants,
-3,000 dishes) from `src/server/data.ts`, and evals run 32 generated
-intents. Nothing here is invented official data.
+3,000 dishes) from `src/server/data.ts`, and evals run 42 generated
+intents (32 English + 10 Hinglish/Tanglish). Nothing here is invented official data.
 
 The load path is real and tested with fixtures in `test/fixtures/`
 (labelled test data, not official). Drop in either pair and it is

@@ -1,14 +1,24 @@
+import {
+  Bike,
+  Check,
+  ChefHat,
+  ClipboardCheck,
+  MapPin,
+  PackageCheck,
+  ReceiptText,
+  XCircle,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { cancelOrder, listOrders, subscribeOrderEvents, trackOrder } from "../api";
 import type { Order, OrderStatus, Profile } from "../types";
 import { rupees } from "../types";
 
-const FLOW: { status: OrderStatus; label: string }[] = [
-  { status: "PLACED", label: "Placed" },
-  { status: "ACCEPTED", label: "Accepted" },
-  { status: "PREPARING", label: "Preparing" },
-  { status: "OUT_FOR_DELIVERY", label: "Out for delivery" },
-  { status: "DELIVERED", label: "Delivered" },
+const FLOW: { status: OrderStatus; label: string; Icon: typeof ReceiptText }[] = [
+  { status: "PLACED", label: "Placed", Icon: ReceiptText },
+  { status: "ACCEPTED", label: "Accepted", Icon: ClipboardCheck },
+  { status: "PREPARING", label: "Preparing", Icon: ChefHat },
+  { status: "OUT_FOR_DELIVERY", label: "Out for delivery", Icon: Bike },
+  { status: "DELIVERED", label: "Delivered", Icon: PackageCheck },
 ];
 
 export function Tracking({
@@ -81,6 +91,9 @@ export function Tracking({
 
   return (
     <div className="screen">
+      <p className="eyebrow">
+        <MapPin size={15} aria-hidden="true" /> Live order tracking
+      </p>
       <h1>Track your order</h1>
       {orders.length > 1 && (
         <label className="order-picker">
@@ -100,7 +113,8 @@ export function Tracking({
           <p>{error}</p>
         </div>
       ) : !orderId ? (
-        <div className="state-box">
+        <div className="state-box empty-state">
+          <PackageCheck size={34} strokeWidth={1.8} aria-hidden="true" />
           <p>No order yet. When you confirm one with Genie, its route will appear here.</p>
           <button type="button" className="secondary-btn" onClick={onAskGenie}>
             Ask Genie to order
@@ -139,24 +153,9 @@ export function Tracking({
                     >
                       <span className="route-dot" aria-hidden="true">
                         {state === "done" ? (
-                          <svg
-                            width="14"
-                            height="14"
-                            viewBox="0 0 24 24"
-                            aria-hidden="true"
-                            focusable="false"
-                          >
-                            <path
-                              d="M5 12.5 L10 17.5 L19 6.5"
-                              fill="none"
-                              stroke="#FFFFFF"
-                              strokeWidth="3.5"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            />
-                          </svg>
+                          <Check size={15} strokeWidth={3} aria-hidden="true" />
                         ) : (
-                          <span className="route-dot-inner" />
+                          <step.Icon size={15} strokeWidth={2.2} aria-hidden="true" />
                         )}
                       </span>
                       <span className="route-label">
@@ -217,7 +216,7 @@ export function Tracking({
                   );
               }}
             >
-              Cancel this order
+              <XCircle size={17} aria-hidden="true" /> Cancel this order
             </button>
           )}
         </>

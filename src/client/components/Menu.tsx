@@ -1,3 +1,4 @@
+import { ArrowLeft, Ban, Bike, Clock3, MapPin, ShieldAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { getMenu } from "../api";
 import type { Cart, Menu as MenuData, Profile } from "../types";
@@ -59,7 +60,7 @@ export function Menu({
   return (
     <div className="screen">
       <button type="button" className="text-btn back-btn" onClick={onBack}>
-        Back to all restaurants
+        <ArrowLeft size={17} aria-hidden="true" /> Back to all restaurants
       </button>
       {error ? (
         <div className="state-box" role="alert">
@@ -80,12 +81,25 @@ export function Menu({
             <PlateArt seed={menu.restaurant_id} label={`Plate illustration for ${menu.name}`} />
             <div>
               <h1>{menu.name}</h1>
-              <p className="muted">{menu.cuisines.join(" · ")}</p>
+              <p className="cuisine-tags">
+                {menu.cuisines.map((c) => (
+                  <span key={c} className="cuisine-tag">
+                    {c}
+                  </span>
+                ))}
+              </p>
               <p className="restaurant-meta">
                 <StarRating rating={menu.rating} />
-                <span>{menu.eta_minutes} min</span>
+                <span className="meta-item">
+                  <Clock3 size={15} aria-hidden="true" /> {menu.eta_minutes} min
+                </span>
                 <span className="price">{rupees(menu.price_for_two)} for two</span>
-                <span>{menu.distance_km} km</span>
+                <span className="meta-item">
+                  <MapPin size={15} aria-hidden="true" /> {menu.distance_km} km
+                </span>
+                <span className="meta-item">
+                  <Bike size={16} aria-hidden="true" /> Free delivery over ₹499
+                </span>
               </p>
               <p className="muted small">Delivering to {profile.address}</p>
               {!menu.is_open && (
@@ -127,12 +141,15 @@ export function Menu({
                         </p>
                         {dish.blocked && (
                           <p className="block-note">
-                            <strong>Blocked for you:</strong> {dish.block_reason}
+                            <ShieldAlert size={16} aria-hidden="true" /> <strong>Blocked for you:</strong>{" "}
+                            {dish.block_reason}
                           </p>
                         )}
                       </div>
                       {dish.blocked ? (
-                        <span className="blocked-tag">Blocked</span>
+                        <span className="blocked-tag">
+                          <Ban size={15} aria-hidden="true" /> Blocked
+                        </span>
                       ) : (
                         <Stepper
                           quantity={quantityOf(dish.dish_id)}

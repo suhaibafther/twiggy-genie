@@ -1,4 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  Bike,
+  Check,
+  CircleX,
+  Eye,
+  ListOrdered,
+  Mic,
+  ReceiptText,
+  Search,
+  SendHorizontal,
+  ShoppingBag,
+  Sparkles,
+  UtensilsCrossed,
+  Volume2,
+} from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { AgentMode, ChatMessage, ToolCallLine } from "../types";
 import {
   type SpeechRecognitionLike,
@@ -42,26 +57,102 @@ function toolLabel(call: ToolCallLine): string {
   }
 }
 
+const TOOL_ICONS: Record<string, typeof Search> = {
+  search_restaurants: Search,
+  get_menu: UtensilsCrossed,
+  add_to_cart: ShoppingBag,
+  set_quantity: ListOrdered,
+  view_cart: Eye,
+  preview_order: ReceiptText,
+  place_order: Check,
+  track_order: Bike,
+  cancel_order: CircleX,
+};
+
 function ToolCallRow({ call }: { call: ToolCallLine }) {
+  const Icon = TOOL_ICONS[call.name] ?? Sparkles;
   return (
     <details className="tool-call">
       <summary>
-        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path
-            d="M5 12.5 L10 17.5 L19 6.5"
-            fill="none"
-            stroke="#0F6B4F"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <span className="tool-icon">
+          <Icon size={14} strokeWidth={2.4} aria-hidden="true" />
+        </span>
         {toolLabel(call)}
+        <code className="tool-name">{call.name}</code>
       </summary>
       <pre>{JSON.stringify({ tool: call.name, args: call.args }, null, 2)}</pre>
     </details>
   );
 }
+
+/** Safe mini-markdown: **bold**, *italic*, `code`, bullet/numbered lists.
+ *  Builds React nodes only — model text can never inject HTML. */
+function inlineMd(text: string, keyPrefix: string): ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`]+`)/g);
+  return parts.map((part, i) => {
+    const key = `${keyPrefix}-${i}`;
+    if (part.startsWith("**") && part.endsWith("**")) return <strong key={key}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2)
+      return <em key={key}>{part.slice(1, -1)}</em>;
+    if (part.startsWith("`") && part.endsWith("`")) return <code key={key}>{part.slice(1, -1)}</code>;
+    return part;
+  });
+}
+
+function MarkdownText({ text }: { text: string }) {
+  const blocks: ReactNode[] = [];
+  const lines = text.split("\n");
+  let list: { ordered: boolean; items: string[] } | null = null;
+  const flush = (key: string) => {
+    if (!list) return;
+    // biome-ignore lint/suspicious/noArrayIndexKey: static markdown render, order never changes
+    const items = list.items.map((item, i) => <li key={`${key}-${i}`}>{inlineMd(item, `${key}-${i}`)}</li>);
+    blocks.push(
+      list.ordered ? (
+        <ol key={key} className="md-list">
+          {items}
+        </ol>
+      ) : (
+        <ul key={key} className="md-list">
+          {items}
+        </ul>
+      ),
+    );
+    list = null;
+  };
+  lines.forEach((line, i) => {
+    const bullet = line.match(/^\s*[-•]\s+(.*)$/);
+    const numbered = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    if (bullet || numbered) {
+      const ordered = Boolean(numbered);
+      if (!list || list.ordered !== ordered) {
+        flush(`l${i}`);
+        list = { ordered, items: [] };
+      }
+      list.items.push((bullet ?? numbered)?.[1] as string);
+    } else {
+      flush(`l${i}`);
+      if (line.trim())
+        blocks.push(
+          // biome-ignore lint/suspicious/noArrayIndexKey: static markdown render, order never changes
+          <p key={`p${i}`} className="msg-para">
+            {inlineMd(line, `p${i}`)}
+          </p>,
+        );
+    }
+  });
+  flush("lend");
+  return <div className="msg-text md">{blocks}</div>;
+}
+
+const STARTERS = [
+  "Add a masala dosa under ₹200",
+  "2 masala dosa add karo",
+  "Enakku rendu dosa venum",
+  "Show veg restaurants near me",
+  "My usual, please",
+  "Checkout",
+];
 
 /** Numbered clarifying options in Genie's last reply, as tap targets. */
 function clarifyOptions(messages: ChatMessage[]): { n: number; label: string }[] {
@@ -172,7 +263,12 @@ export function Chat({
     <section className="chat-sheet" aria-label="Chat with Genie">
       <header className="chat-head">
         <div>
-          <h1>Genie</h1>
+          <h1 className="icon-title">
+            <span className="genie-avatar">
+              <Sparkles size={19} aria-hidden="true" />
+            </span>{" "}
+            Genie
+          </h1>
           <p className="muted small">Ask for a dish, edit your cart, or say checkout.</p>
         </div>
         <span className="mode-badge" role="status">
@@ -185,7 +281,7 @@ export function Chat({
               checked={speakReplies}
               onChange={(e) => setSpeakReplies(e.target.checked)}
             />
-            Speak replies
+            <Volume2 size={15} aria-hidden="true" /> Speak replies
           </label>
         )}
       </header>
@@ -194,10 +290,23 @@ export function Chat({
         {messages.length === 0 && (
           <div className="chat-welcome">
             <p>
-              Try <strong>“add 2 masala dosa”</strong>, <strong>“2 masala dosa add karo”</strong>,{" "}
-              <strong>“rendu dosa add pannunga”</strong>, or <strong>“checkout”</strong> when your cart looks
-              right. I will always preview the full total and wait for your clear yes before ordering.
+              Tell me a craving in English, Hinglish or Tanglish. I check your diet and allergens in code,
+              preview the full total, and wait for your clear <strong>yes</strong> before ordering.
             </p>
+            <fieldset className="starter-row">
+              <legend className="sr-only">Starter prompts</legend>
+              {STARTERS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className="starter-chip"
+                  disabled={sending}
+                  onClick={() => submit(s)}
+                >
+                  <Sparkles size={14} aria-hidden="true" /> {s}
+                </button>
+              ))}
+            </fieldset>
           </div>
         )}
         {messages.map((m) => (
@@ -217,19 +326,37 @@ export function Chat({
             {m.toolCalls.map((call) => (
               <ToolCallRow key={call.id ?? call.name} call={call} />
             ))}
-            <p className="msg-text">{m.text || (sending ? "…" : "")}</p>
+            {m.text ? (
+              <MarkdownText text={m.text} />
+            ) : sending ? (
+              <div className="thinking" role="status" aria-label="Genie is thinking">
+                <span className="thinking-dots" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span>
+                  Genie is thinking{m.toolCalls.length > 0 ? " — tools above are running live" : "…"}
+                </span>
+                <span className="thinking-bar" aria-hidden="true" />
+              </div>
+            ) : null}
             {m.orderId && (
               <button
                 type="button"
                 className="primary-btn msg-track"
                 onClick={() => onTrack(m.orderId as string)}
               >
-                Track this order
+                <Bike size={17} aria-hidden="true" /> Track this order
               </button>
             )}
           </div>
         ))}
-        {sending && <p className="muted small chat-typing">Genie is working…</p>}
+        {sending && (
+          <p className="muted small chat-typing" role="status">
+            Working on it — guardrails checked in code before anything is added.
+          </p>
+        )}
       </div>
 
       {(options.length > 0 || awaitingYes) && !sending && (
@@ -243,7 +370,7 @@ export function Chat({
           {awaitingYes && (
             <>
               <button type="button" className="chip chip-yes" onClick={() => submit("yes")}>
-                Yes, place the order
+                <Check size={16} aria-hidden="true" /> Yes, place the order
               </button>
               <button type="button" className="chip" onClick={() => submit("show my cart")}>
                 Not yet — show my cart
@@ -279,21 +406,12 @@ export function Chat({
             aria-pressed={listening}
             aria-label={listening ? "Stop voice input" : "Speak your message"}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
-              <path
-                d="M5 11a7 7 0 0 0 14 0M12 18v3"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-            </svg>
+            <Mic size={16} aria-hidden="true" />
             {listening ? "Listening…" : "Speak"}
           </button>
         )}
         <button type="submit" className="primary-btn" disabled={sending || draft.trim() === ""}>
-          Send
+          <SendHorizontal size={17} aria-hidden="true" /> Send
         </button>
       </form>
       {voiceError && (

@@ -1,3 +1,4 @@
+import { ReceiptText, ShieldCheck, Trash2 } from "lucide-react";
 import type { Cart } from "../types";
 import { rupees } from "../types";
 import { Stepper } from "./bits";
@@ -55,7 +56,7 @@ export function Tiffin({ dishCount, claspClosed }: { dishCount: number; claspClo
             width="68"
             height={tierHeight}
             rx="6"
-            fill="#F4F7F6"
+            fill="#EEF3F0"
             stroke="#152321"
             strokeOpacity="0.25"
             strokeWidth="2"
@@ -84,7 +85,7 @@ export function Tiffin({ dishCount, claspClosed }: { dishCount: number; claspClo
                 width="68"
                 height="5"
                 rx="2.5"
-                fill="#F2B705"
+                fill="#F0B429"
                 fillOpacity="0.55"
               />
             </g>
@@ -92,7 +93,7 @@ export function Tiffin({ dishCount, claspClosed }: { dishCount: number; claspClo
         )}
         {/* clasp: rotates shut only when an order is confirmed */}
         <g className={claspClosed ? "tiffin-clasp-closed" : "tiffin-clasp"}>
-          <rect x="54" y={top - 4} width="12" height="20" rx="4" fill="#B01E5A" />
+          <rect x="54" y={top - 4} width="12" height="20" rx="4" fill="#9E174E" />
           <circle cx="60" cy={top + 10} r="3" fill="#FFFFFF" />
         </g>
       </svg>
@@ -127,7 +128,9 @@ export function CartPanel({
       <div className="cart-head">
         <Tiffin dishCount={cart.items.length} claspClosed={claspClosed} />
         <div>
-          <h2>Your cart</h2>
+          <h2 className="cart-title">
+            <ReceiptText size={20} aria-hidden="true" /> Your cart
+          </h2>
           <p className="muted">
             {cart.restaurant_name ? `From ${cart.restaurant_name}` : "Add a dish and it lands in the tiffin."}
           </p>
@@ -184,11 +187,12 @@ export function CartPanel({
           <button type="button" className="primary-btn" disabled={busy} onClick={onPreview}>
             Preview order · {rupees(cart.total)}
           </button>
-          <p className="muted small">
-            {itemCount} item{itemCount === 1 ? "" : "s"}. Nothing is ordered until you preview and reply yes.
+          <p className="muted small cart-assurance">
+            <ShieldCheck size={15} aria-hidden="true" /> {itemCount} item{itemCount === 1 ? "" : "s"}. Nothing
+            is ordered until you preview and reply yes.
           </p>
           <button type="button" className="text-btn" disabled={busy} onClick={onClear}>
-            Clear cart
+            <Trash2 size={15} aria-hidden="true" /> Clear cart
           </button>
         </>
       )}

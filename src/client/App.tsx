@@ -1,3 +1,15 @@
+import {
+  Bot,
+  Leaf,
+  MapPin,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  UserRound,
+  Users,
+  UtensilsCrossed,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiError,
@@ -225,13 +237,14 @@ export function App() {
     />
   );
 
-  const navButton = (target: Screen, label: string) => (
+  const navButton = (target: Screen, label: string, Icon: typeof UtensilsCrossed) => (
     <button
       type="button"
       className={screen === target ? "nav-btn active" : "nav-btn"}
       aria-current={screen === target ? "page" : undefined}
       onClick={() => setScreen(target)}
     >
+      <Icon size={17} strokeWidth={2.2} aria-hidden="true" />
       {label}
     </button>
   );
@@ -252,7 +265,7 @@ export function App() {
             <path
               d="M14 18 Q24 4 34 18"
               fill="none"
-              stroke="#152321"
+              stroke="#0E1F1A"
               strokeWidth="3.5"
               strokeLinecap="round"
             />
@@ -263,13 +276,13 @@ export function App() {
               height="8"
               rx="4"
               fill="#FFFFFF"
-              stroke="#152321"
+              stroke="#0E1F1A"
               strokeOpacity="0.4"
               strokeWidth="2"
             />
-            <rect x="10" y="27" width="28" height="8" rx="4" fill="#F2B705" />
-            <rect x="10" y="36" width="28" height="8" rx="4" fill="#0F6B4F" />
-            <rect x="21" y="16" width="6" height="12" rx="3" fill="#B01E5A" />
+            <rect x="10" y="27" width="28" height="8" rx="4" fill="#F0B429" />
+            <rect x="10" y="36" width="28" height="8" rx="4" fill="#0B5D43" />
+            <rect x="21" y="16" width="6" height="12" rx="3" fill="#9E174E" />
           </svg>
           <span>Twiggy Genie</span>
         </button>
@@ -279,26 +292,28 @@ export function App() {
           onClick={() => setScreen("profile")}
           aria-label={`${profile.city} · ${DIET_LABELS[profile.diet]}${profile.allergens.length > 0 ? ` · no ${profile.allergens.join(", ").replaceAll("_", " ")}` : ""} — delivering to ${profile.address}. Edit profile.`}
         >
+          <MapPin size={15} strokeWidth={2.2} aria-hidden="true" />
           <span className="diet-chip-city">{profile.city}</span>
           <span aria-hidden="true">·</span>
+          <Leaf size={15} strokeWidth={2.2} aria-hidden="true" />
           <span>{DIET_LABELS[profile.diet]}</span>
           {profile.allergens.length > 0 && (
             <span>· no {profile.allergens.join(", ").replaceAll("_", " ")}</span>
           )}
         </button>
         <nav className="app-nav" aria-label="Main">
-          {navButton("home", "Restaurants")}
-          {navButton("tracking", "Track")}
-          {navButton("group", "Group")}
-          {navButton("connect", "Connect AI")}
-          {navButton("profile", "Profile")}
+          {navButton("home", "Restaurants", UtensilsCrossed)}
+          {navButton("tracking", "Track", MapPin)}
+          {navButton("group", "Group", Users)}
+          {navButton("connect", "Connect AI", Bot)}
+          {navButton("profile", "Profile", UserRound)}
           <button
             type="button"
             className={screen === "chat" ? "ask-genie active" : "ask-genie"}
             aria-current={screen === "chat" ? "page" : undefined}
             onClick={() => setScreen("chat")}
           >
-            Ask Genie
+            <Sparkles size={17} strokeWidth={2.2} aria-hidden="true" /> Ask Genie
           </button>
         </nav>
       </header>
@@ -307,7 +322,7 @@ export function App() {
         <div className="notice" role="alert">
           <p>{notice}</p>
           <button type="button" className="text-btn" onClick={() => setNotice(null)}>
-            Dismiss
+            <X size={16} aria-hidden="true" /> Dismiss
           </button>
         </div>
       )}
@@ -408,7 +423,8 @@ export function App() {
           aria-expanded={cartOpenMobile}
           onClick={() => setCartOpenMobile((open) => !open)}
         >
-          <span>
+          <span className="mobile-cart-label">
+            <ShoppingBag size={18} strokeWidth={2.2} aria-hidden="true" />
             {itemCount === 0
               ? "Cart is empty"
               : `${itemCount} item${itemCount === 1 ? "" : "s"} · ${rupees(cart.total)}`}
@@ -418,7 +434,8 @@ export function App() {
       </div>
 
       <footer className="app-footer">
-        <p>
+        <p className="footer-line">
+          <ShieldCheck size={16} strokeWidth={2.2} aria-hidden="true" />
           Twiggy Genie — order from this UI, from Genie chat, or from any AI assistant over MCP. Guardrails
           are enforced in code, not in a prompt.
         </p>

@@ -1,3 +1,4 @@
+import { Minus, Plus, Search, ShoppingBag, UserPlus, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
   addGroupItem,
@@ -80,6 +81,9 @@ export function Group({
 
   return (
     <div className="screen">
+      <p className="eyebrow">
+        <Users size={15} aria-hidden="true" /> Shared-link ordering
+      </p>
       <h1>Group order</h1>
       <p className="hero-sub">
         One shared cart, checked against everyone's diet and allergens. The host shares a link, guests join
@@ -191,7 +195,9 @@ export function Group({
                 });
               }}
             >
-              <h2>Join this group</h2>
+              <h2 className="icon-title">
+                <UserPlus size={20} aria-hidden="true" /> Join this group
+              </h2>
               <label>
                 Your name
                 <input value={joinName} onChange={(e) => setJoinName(e.target.value)} required />
@@ -232,13 +238,16 @@ export function Group({
                 </div>
               </fieldset>
               <button type="submit" className="primary-btn" disabled={busy || !joinName.trim()}>
-                Join group
+                <UserPlus size={17} aria-hidden="true" /> Join group
               </button>
             </form>
           )}
 
           <section className="memory-box" aria-label="Shared cart">
-            <h2>Shared cart{group.restaurant_name ? ` · ${group.restaurant_name}` : ""}</h2>
+            <h2 className="icon-title">
+              <ShoppingBag size={20} aria-hidden="true" /> Shared cart
+              {group.restaurant_name ? ` · ${group.restaurant_name}` : ""}
+            </h2>
             {group.items.length === 0 ? (
               <p className="muted">Nothing added yet. Search a dish below.</p>
             ) : (
@@ -267,7 +276,7 @@ export function Group({
                           )
                         }
                       >
-                        −
+                        <Minus size={17} aria-hidden="true" />
                       </button>
                       <span className="stepper-qty">{item.quantity}</span>
                       <button
@@ -288,7 +297,7 @@ export function Group({
                           )
                         }
                       >
-                        +
+                        <Plus size={17} aria-hidden="true" />
                       </button>
                     </span>
                     <span className="price">{rupees(item.line_total)}</span>
@@ -420,7 +429,7 @@ export function Group({
                   autoComplete="off"
                 />
                 <button type="submit" className="secondary-btn">
-                  Search
+                  <Search size={16} aria-hidden="true" /> Search
                 </button>
               </form>
               <ul className="cart-items">
@@ -447,7 +456,7 @@ export function Group({
                         )
                       }
                     >
-                      Add
+                      <Plus size={16} aria-hidden="true" /> Add
                     </button>
                   </li>
                 ))}
