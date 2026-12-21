@@ -1,12 +1,24 @@
 /**
- * Gemini through its OpenAI-compatible API (Phase 3).
+ * LLM through an OpenAI-compatible API (Phase 3).
  *
- * Verified against Google's docs on 21 Dec 2026: the base URL is
- * https://generativelanguage.googleapis.com/v1beta/openai/ and
- * `gemini-3.8-flash` is a stable model code on the official models
- * page. The key comes only from the environment, is sent only in the
- * Authorization header to that endpoint, and is never logged,
- * committed, or sent to the browser. Visitors are never asked for one.
+ * Default provider: NVIDIA's free API (build.nvidia.com), base URL
+ * https://integrate.api.nvidia.com/v1/ and model
+ * `z-ai/glm-5.3-flash` (fast, agent/tool-oriented). Switched from
+ * Gemini on 21 Dec 2026 after live Gemini calls timed out. The
+ * free tier (~40 requests/minute) is a trial for prototyping /
+ * testing / evaluation, not production — that fits this
+ * competition demo, and the rule-based fallback protects the demo
+ * if the quota or provider fails. Every setting is env-overridable,
+ * so Gemini (or any OpenAI-compatible endpoint) remains possible by
+ * config alone. The key comes only from the environment, is sent
+ * only in the Authorization header to that endpoint, and is never
+ * logged, committed, or sent to the browser. Visitors are never
+ * asked for one.
+ *
+ * Provider quirk: `reasoning_effort` is a Gemini thinking control,
+ * so it is sent only when the base URL host is
+ * generativelanguage.googleapis.com. NVIDIA and other
+ * OpenAI-compatible endpoints never receive it.
  *
  * Thought signatures: Gemini 3+ returns an encrypted thought
  * signature on tool calls (in this API shape, inside
@@ -14,7 +26,8 @@
  * the follow-up request with HTTP 400 if it is not returned exactly
  * as received. So this client assembles the assistant message from
  * the stream preserving every extra field verbatim — only the
- * streaming-only `index` markers are dropped, as the OpenAI SDK does.
+ * streaming-only `index` markers are dropped, as the OpenAI SDK
+ * does. Harmless for NVIDIA; needed if Gemini is configured.
  */
 
 export type LlmReasoningEffort = "minimal" | "low" | "medium" | "high";
@@ -29,14 +42,18 @@ export interface LlmConfig {
   ipLimitPerHour: number;
 }
 
-export const DEFAULT_LLM_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/";
-export const DEFAULT_LLM_MODEL = "gemini-3.8-flash";
+export const DEFAULT_LLM_BASE_URL = "https://integrate.api.nvidia.com/v1/";
+export const DEFAULT_LLM_MODEL = "z-ai/glm-5.3-flash";
+/** Gemini's OpenAI-compatible host; only it gets `reasoning_effort`. */
+export const GEMINI_LLM_HOST = "generativelanguage.googleapis.com";
 export const DEFAULT_LLM_TIMEOUT_MS = 60_000;
 /**
- * Gemini 3.8 Flash defaults to medium thinking, which can keep a
- * food-ordering turn waiting far longer than the task needs. "low"
- * is the fastest supported setting for this model ("minimal" is
- * not supported on gemini-3.8-flash), so it is the default here.
+ * Gemini-only thinking effort. Gemini 3.8 Flash defaults to medium
+ * thinking, which can keep a food-ordering turn waiting far longer
+ * than the task needs. "low" is the fastest supported setting for
+ * that model ("minimal" is not supported on gemini-3.8-flash), so
+ * it is the default when Gemini is configured. Never sent to
+ * NVIDIA or other endpoints.
  */
 export const DEFAULT_LLM_REASONING_EFFORT: LlmReasoningEffort = "low";
 
@@ -50,6 +67,20 @@ function positiveInt(raw: string | undefined, fallback: number): number {
 function reasoningEffort(raw: string | undefined): LlmReasoningEffort {
   const value = raw?.trim().toLowerCase();
   return REASONING_EFFORTS.find((effort) => effort === value) ?? DEFAULT_LLM_REASONING_EFFORT;
+}
+
+/**
+ * True only for Gemini's OpenAI-compatible endpoint. This gates the
+ * Gemini-specific `reasoning_effort` request field; an unparseable
+ * base URL is treated as non-Gemini (the fetch will fail safely and
+ * the agent falls back).
+ */
+export function isGeminiBaseUrl(baseUrl: string): boolean {
+  try {
+    return new URL(baseUrl).hostname === GEMINI_LLM_HOST;
+  } catch {
+    return false;
+  }
 }
 
 /** All LLM settings come from env vars; nothing is hard-coded but defaults. */
@@ -329,9 +360,10 @@ export async function streamChatCompletion(
         messages,
         tools: MODEL_TOOLS,
         tool_choice: "auto",
-        // Food ordering needs speed, not deep reasoning: Gemini
-        // 3.8 Flash defaults to medium thinking, so ask for low.
-        reasoning_effort: config.reasoningEffort,
+        // Gemini-only thinking control (food ordering needs speed,
+        // not deep reasoning). NVIDIA/other endpoints must not
+        // receive this field.
+        ...(isGeminiBaseUrl(config.baseUrl) ? { reasoning_effort: config.reasoningEffort } : {}),
         stream: true,
         stream_options: { include_usage: true },
       }),

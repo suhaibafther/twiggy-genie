@@ -10,7 +10,7 @@ flowchart TD
   A[Outside AI assistant] -->|MCP Streamable HTTP, bearer token| M[src/server/mcp.ts]
   B[React UI src/client<br/>+ REST clients] --> R[src/server/api.ts<br/>also serves dist/client SPA]
   C[Genie chat, SSE] --> G[src/server/agent.ts<br/>rule-based + LLM, safety interception]
-  G -->|only if LLM_API_KEY set| LLM[Gemini OpenAI-compatible API<br/>src/server/llm.ts]
+  G -->|only if LLM_API_KEY set| LLM[NVIDIA free API, OpenAI-compatible<br/>src/server/llm.ts]
   M --> T[src/server/tools.ts<br/>8 tools, defined once]
   G --> T
   R --> CORE[src/server/commerce.ts<br/>all ordering rules]
@@ -204,7 +204,7 @@ safety-critical code in the project, which is worse.
   validates official JSON/CSV from `data/`; the core never sees raw
   dataset rows, and nothing else changes when the files arrive.
 - **Rule-based agent first**: every safety rule is testable without a
-  model. Phase 3 added Gemini tool-calling behind the same session
+  model. Phase 3 added LLM tool-calling behind the same session
   rules, with a fallback that cannot repeat actions already executed
   (tracked per turn in `TurnExecutor`).
 - **Derived memory, locked group preview, best-effort weather**:
@@ -218,10 +218,22 @@ Genie has two brains behind one session/safety layer in
 `src/server/agent.ts`. Without `LLM_API_KEY` the Phase 1 rule-based
 agent answers and every chat response says `mode: "rule-based"`.
 With a key (env only, server-side, never logged or sent to the
-browser; visitors are never asked for one), Gemini
-(`gemini-3.8-flash`, verified as a stable model code on Google's
-models page on 21 Dec 2026) is called through its OpenAI-compatible
-endpoint by `src/server/llm.ts`. The model only *proposes* tool
+browser; visitors are never asked for one), NVIDIA's free API
+(`z-ai/glm-5.3-flash` at `https://integrate.api.nvidia.com/v1/`)
+is called through its OpenAI-compatible endpoint by
+`src/server/llm.ts`. Provider history, honestly: Phase 3 first
+targeted Gemini (`gemini-3.8-flash`); after deployment, live Gemini
+calls timed out (30s, then still failing with low reasoning effort
+and a 60s timeout), so the default switched to NVIDIA on 21 Dec
+2026. Everything is env-configurable (`LLM_BASE_URL` /
+`LLM_MODEL` / `LLM_API_KEY`), so Gemini or another
+OpenAI-compatible endpoint remains possible by config alone. The
+Gemini-specific `reasoning_effort` field is sent only when the
+base URL host is `generativelanguage.googleapis.com`; NVIDIA never
+receives it. NVIDIA's free tier (~40 requests/minute) is a trial
+for prototyping/testing/evaluation, not production — that fits
+this competition demo, and the rule-based fallback below protects
+the demo if quota or provider fails. The model only *proposes* tool
 calls; code executes them through the same tools layer as MCP
 (plus one Genie-only `set_quantity` helper; the MCP surface stays
 exactly eight tools). Tool calls stream to the browser as they
@@ -250,7 +262,7 @@ edits it. Guardrail blocks reach the model as reason + safe
 alternative from the core; injected restaurant text is sanitised in
 tool results before the model ever sees it (tested).
 
-**Thought signatures.** Gemini 3+ attaches an encrypted thought
+**Thought signatures (Gemini-configured only).** Gemini 3+ attaches an encrypted thought
 signature to tool calls (`tool_calls[].extra_content.google.
 thought_signature` in this API shape) and rejects the follow-up
 request if it is not returned exactly as received. The streaming
@@ -265,16 +277,18 @@ re-states cart and pending state every turn.
 **Quota and failure.** Per-session (default 30/hour) and per-IP
 (default 100/hour) sliding-window caps, configurable via
 `LLM_RATE_LIMIT_SESSION` / `LLM_RATE_LIMIT_IP`, stop a public demo
-draining the quota; a capped turn falls back with a clear message.
-429, timeout (`LLM_TIMEOUT_MS`, default 30 s) or any provider error
+draining the quota (NVIDIA free tier is ~40 requests/minute); a
+capped turn falls back with a clear message.
+429, timeout (`LLM_TIMEOUT_MS`, default 60 s) or any provider error
 also falls back to the rule-based agent for that turn, with
 `mode: "fallback"` shown. The shared `TurnExecutor` caches executed
 actions, and if the model already changed the cart before failing,
 the fallback summarises the true state instead of re-interpreting
 the message — so nothing is ever added twice.
 
-**Honest status:** no real API key was configured during Phase 3,
-so LLM behaviour is proven against a local stub of the endpoint
+**Honest status:** no real API key was configured during Phase 3
+development, and the NVIDIA default has not yet been eval-run with
+a real key, so LLM behaviour is proven against a local stub of the endpoint
 (`test/llm-stub.ts`, `test/phase3.test.ts`), not the real model.
 `npm run eval` runs the same intents against the real model and
 reports real latency/tokens as soon as `LLM_API_KEY` is set; until

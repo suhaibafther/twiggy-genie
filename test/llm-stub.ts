@@ -2,7 +2,8 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
 /**
- * A tiny local stand-in for Gemini's OpenAI-compatible endpoint.
+ * A tiny local stand-in for an OpenAI-compatible LLM endpoint
+ * (NVIDIA by default in production; Gemini by env config).
  *
  * It speaks just enough of the chat-completions streaming format to
  * test Genie's LLM agent without a real API key: scripted tool calls
@@ -36,7 +37,7 @@ export interface CapturedRequest {
 }
 
 export interface LlmStub {
-  /** Base URL shaped like the real one: .../v1beta/openai/ */
+  /** Base URL shaped like the real one: .../v1/ */
   baseUrl: string;
   requests: CapturedRequest[];
   close: () => Promise<void>;
@@ -165,7 +166,7 @@ export async function startLlmStub(handler: StubHandler): Promise<LlmStub> {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = (server.address() as AddressInfo).port;
   return {
-    baseUrl: `http://127.0.0.1:${port}/v1beta/openai/`,
+    baseUrl: `http://127.0.0.1:${port}/v1/`,
     requests,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };

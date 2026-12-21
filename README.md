@@ -36,15 +36,19 @@ npm run dev:client   # terminal 2: Vite on :5173 with hot reload
 No secrets or API keys are needed to run locally. With
 `DATABASE_URL` set to a hosted Postgres connection string, users,
 tokens, carts, orders and chat sessions survive restarts; without it
-an in-memory store is used. With `LLM_API_KEY` set (Gemini key from
-Google AI Studio, server-side only), Genie chat uses the LLM agent;
-without it the rule-based agent runs. Every chat response carries a
-`mode` (`llm` / `rule-based` / `fallback`) so the UI can show which
-brain answered. LLM requests send `reasoning_effort: "low"` by
-default (`LLM_REASONING_EFFORT`, minimal|low|medium|high) because
-`gemini-3.8-flash` defaults to medium thinking, which is slow for
-food ordering, and time out after 60s (`LLM_TIMEOUT_MS`). See
-`.env.example`.
+an in-memory store is used. With `LLM_API_KEY` set (NVIDIA free
+API key, `nvapi-...` from build.nvidia.com, server-side only),
+Genie chat uses the LLM agent (`z-ai/glm-5.3-flash` via
+`https://integrate.api.nvidia.com/v1/` by default); without it the
+rule-based agent runs. Every chat response carries a `mode`
+(`llm` / `rule-based` / `fallback`) so the UI can show which brain
+answered, and `/api/health` reports the configured `llm_model`.
+Requests time out after 60s (`LLM_TIMEOUT_MS`). Env vars override
+everything, so Gemini remains possible by config; the Gemini-only
+`reasoning_effort` field (`LLM_REASONING_EFFORT`, default `low`) is
+sent only to the Gemini host, never to NVIDIA. NVIDIA's free tier
+(~40 requests/minute) is a trial for prototyping/testing/
+evaluation, not production. See `.env.example`.
 
 ## Get a test token (for MCP clients)
 
@@ -78,7 +82,7 @@ those flags yourself.
 | 0. Dataset inspection | Done — no official dataset uploaded yet; generated seed (120 restaurants, 3,000 dishes, labelled) behind one adapter in `src/server/data.ts` |
 | 1. Commerce core, contract, safety rules | Done — tests, MCP client test and evals pass (below) |
 | 2. Official data + Postgres persistence | Done in code — official JSON/CSV loader with zod validation in `src/server/data.ts` (fixture-tested), Postgres `Store` selected by `DATABASE_URL`, restart test proves token/order/cart/session survive. Still missing outside the code: the official dataset itself (generated seed still in use, labelled) and a hosted Postgres account/`DATABASE_URL` for the live link |
-| 3. Gemini LLM agent | Code + mocked tests done — tool-calling agent behind the same session safety rules, `place_order` intercepted in code, per-session/per-IP rate caps, 429/timeout fallback to rule-based with visible mode. Real-model eval still pending: no API key has been configured yet, so no real-model numbers are claimed (see eval results) |
+| 3. LLM agent (NVIDIA default) | Code + mocked tests done — tool-calling agent behind the same session safety rules, `place_order` intercepted in code, per-session/per-IP rate caps, 429/timeout fallback to rule-based with visible mode. Default provider switched from Gemini to NVIDIA free API (`z-ai/glm-5.3-flash`) on 21 Dec 2026 after live Gemini calls timed out; Gemini remains env-configurable. Real-model eval still pending a real NVIDIA key in the eval environment, so no real-model numbers are claimed (see eval results) |
 | 4. Designed UI (React/Vite) | Done — home, menu, chat+cart, tracking and profile screens served by the same Express service; wireframes in [WIREFRAMES.md](WIREFRAMES.md), screenshot + axe design gate below |
 | 5. Bonus | All 7 shipped in prompt order, each with tests (below) |
 
@@ -195,7 +199,7 @@ first Connect-page screenshot showed the 8-tool list overlapping at
 the list became stacked rows and the snippet a read-only textarea,
 then the gate re-ran at 0 violations.
 
-Full test suite: **56 tests** (`npm test`), MCP client test
+Full test suite: **58 tests** (`npm test`), MCP client test
 **16/16**, typecheck (server + client), Biome lint, and build all
 pass. See [WALKTHROUGH.md](WALKTHROUGH.md) for the study map.
 
@@ -206,11 +210,13 @@ phase by phase (0–5, each bonus feature in prompt order with its own
 tests and commit), with tests written for each safety rule. The
 author reviews and must be able to explain every file in the
 walkthrough (see WALKTHROUGH.md).
-At runtime, Genie can call Gemini (`gemini-3.8-flash` via its
-OpenAI-compatible API) when the operator sets `LLM_API_KEY`; no key
-is in this repo, and none was configured during Phase 3 development,
-so LLM behaviour is so far proven only against a local stubbed
-endpoint in tests.
+At runtime, Genie calls an OpenAI-compatible LLM when the operator
+sets `LLM_API_KEY` — NVIDIA's free API (`z-ai/glm-5.3-flash`) by
+default since 21 Dec 2026, after live Gemini calls timed out
+(Gemini remains possible by env config). No key is in this repo,
+and none was configured during Phase 3 development, so LLM
+behaviour is so far proven only against a local stubbed endpoint
+in tests; real-model eval numbers are pending a real key.
 
 ## Architecture
 

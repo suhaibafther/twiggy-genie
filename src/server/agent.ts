@@ -29,7 +29,8 @@ import { type ChatSession, CommerceError, type Dish, type PendingPreview, type U
  *
  * - Rule-based (Phase 1): deterministic intent handling. Always
  *   available; runs when no LLM key is configured.
- * - LLM (Phase 3): Gemini tool-calling via llm.ts. The model only
+ * - LLM (Phase 3): tool-calling via llm.ts (NVIDIA free API by
+ *   default; any OpenAI-compatible endpoint by env). The model only
  *   *proposes* tool calls; this code executes them through the same
  *   tools layer as MCP, with interception below.
  *

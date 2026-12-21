@@ -3,14 +3,21 @@ import { test } from "node:test";
 import { GenieAgent } from "../src/server/agent.js";
 import { Commerce } from "../src/server/commerce.js";
 import { loadCatalog } from "../src/server/data.js";
-import { type LlmConfig, LlmError, llmConfigFromEnv, streamChatCompletion } from "../src/server/llm.js";
+import {
+  isGeminiBaseUrl,
+  type LlmConfig,
+  LlmError,
+  llmConfigFromEnv,
+  streamChatCompletion,
+} from "../src/server/llm.js";
 import { MemoryStore } from "../src/server/store.js";
 import type { User } from "../src/server/types.js";
 import { type LlmStub, requestMessages, startLlmStub, toolResults } from "./llm-stub.js";
 
 /**
- * Phase 3 tests run against a local stub of the Gemini
- * OpenAI-compatible endpoint (test/llm-stub.ts). No real key, no
+ * Phase 3 tests run against a local stub of an OpenAI-compatible
+ * LLM endpoint (test/llm-stub.ts; NVIDIA is the production
+ * default, Gemini remains env-configurable). No real key, no
  * real-model claims: these prove the code around the model — safety
  * interception, verbatim thought signatures, fallback, rate caps.
  */
@@ -47,7 +54,7 @@ function llmAgent(commerce: Commerce, stub: LlmStub, overrides: Partial<LlmConfi
     llm: {
       apiKey: "test-key-not-real",
       baseUrl: stub.baseUrl,
-      model: "gemini-3.8-flash",
+      model: "z-ai/glm-5.3-flash",
       reasoningEffort: "low",
       timeoutMs: 2000,
       sessionLimitPerHour: 30,
@@ -57,24 +64,26 @@ function llmAgent(commerce: Commerce, stub: LlmStub, overrides: Partial<LlmConfi
   });
 }
 
-test("config: env defaults are the documented Gemini endpoint and model; no key means no LLM", () => {
+test("config: env defaults are the NVIDIA endpoint and model; no key means no LLM", () => {
   const empty = llmConfigFromEnv({});
   assert.equal(empty.apiKey, undefined);
-  assert.equal(empty.baseUrl, "https://generativelanguage.googleapis.com/v1beta/openai/");
-  assert.equal(empty.model, "gemini-3.8-flash");
-  // Low reasoning (fastest supported on this model) and a 60s
-  // timeout: medium thinking hung live turns past the old 30s cap.
+  assert.equal(empty.baseUrl, "https://integrate.api.nvidia.com/v1/");
+  assert.equal(empty.model, "z-ai/glm-5.3-flash");
+  // Gemini-only low reasoning default (kept for env-configured
+  // Gemini) and a 60s timeout.
   assert.equal(empty.reasoningEffort, "low");
   assert.equal(empty.timeoutMs, 60_000);
   const set = llmConfigFromEnv({
     LLM_API_KEY: " k ",
-    LLM_MODEL: "gemini-x",
+    LLM_BASE_URL: "https://generativelanguage.googleapis.com/v1beta/openai/",
+    LLM_MODEL: "gemini-3.8-flash",
     LLM_RATE_LIMIT_IP: "5",
     LLM_REASONING_EFFORT: "high",
     LLM_TIMEOUT_MS: "45000",
   });
   assert.equal(set.apiKey, "k");
-  assert.equal(set.model, "gemini-x");
+  assert.equal(set.baseUrl, "https://generativelanguage.googleapis.com/v1beta/openai/");
+  assert.equal(set.model, "gemini-3.8-flash", "Gemini remains possible by env config");
   assert.equal(set.ipLimitPerHour, 5);
   assert.equal(set.reasoningEffort, "high", "env override is respected");
   assert.equal(set.timeoutMs, 45_000);
@@ -131,8 +140,12 @@ test("tool-call round trip: extra fields and thought signature returned verbatim
 
     assert.equal(stub.requests.length, 2);
     assert.equal(stub.requests[0]?.authorization, "Bearer test-key-not-real");
-    assert.equal(stub.requests[0]?.body.model, "gemini-3.8-flash");
-    assert.equal(stub.requests[0]?.body.reasoning_effort, "low", "low reasoning by default");
+    assert.equal(stub.requests[0]?.body.model, "z-ai/glm-5.3-flash");
+    assert.equal(
+      stub.requests[0]?.body.reasoning_effort,
+      undefined,
+      "reasoning_effort is Gemini-only; non-Gemini endpoints must not receive it",
+    );
     // The model is never offered the confirmation flags to set.
     const tools = stub.requests[0]?.body.tools as { function: { name: string; parameters: unknown } }[];
     const place = tools.find((t) => t.function.name === "place_order");
@@ -390,27 +403,56 @@ test("model claiming an order was placed without placing is corrected by code", 
   }
 });
 
-test("reasoning_effort override is sent in the request body", async () => {
-  const { commerce } = setup();
-  const user = await makeUser(commerce);
-  const stub = await startLlmStub(() => ({ text: "Hello from the model." }));
-  try {
-    const r = await llmAgent(commerce, stub, { reasoningEffort: "medium" }).handle({
-      user,
-      message: "hi",
+test("reasoning_effort is sent only to Gemini, never to NVIDIA/other endpoints", async () => {
+  assert.equal(isGeminiBaseUrl("https://generativelanguage.googleapis.com/v1beta/openai/"), true);
+  assert.equal(isGeminiBaseUrl("https://integrate.api.nvidia.com/v1/"), false);
+  assert.equal(isGeminiBaseUrl("not a url"), false);
+
+  // Capture request bodies with a stubbed global fetch so both real
+  // provider hosts can be exercised without any network or key.
+  const bodies: Record<string, unknown>[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (_url: unknown, init?: { body?: unknown }) => {
+    bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+    return new Response('data: {"choices":[{"delta":{"content":"hi"}}]}\n\ndata: [DONE]\n\n', {
+      status: 200,
+      headers: { "Content-Type": "text/event-stream" },
     });
-    assert.equal(r.mode, "llm");
-    assert.equal(stub.requests[0]?.body.reasoning_effort, "medium");
+  }) as typeof fetch;
+  const base: LlmConfig = {
+    apiKey: "test-key-not-real",
+    baseUrl: "https://integrate.api.nvidia.com/v1/",
+    model: "z-ai/glm-5.3-flash",
+    reasoningEffort: "medium",
+    timeoutMs: 2000,
+    sessionLimitPerHour: 30,
+    ipLimitPerHour: 100,
+  };
+  try {
+    await streamChatCompletion(base, [{ role: "user", content: "hi" }], () => {});
+    assert.equal(bodies[0]?.model, "z-ai/glm-5.3-flash");
+    assert.equal(bodies[0]?.reasoning_effort, undefined, "NVIDIA must not receive reasoning_effort");
+
+    await streamChatCompletion(
+      {
+        ...base,
+        baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/",
+        model: "gemini-3.8-flash",
+      },
+      [{ role: "user", content: "hi" }],
+      () => {},
+    );
+    assert.equal(bodies[1]?.reasoning_effort, "medium", "Gemini receives the configured effort");
   } finally {
-    await stub.close();
+    globalThis.fetch = realFetch;
   }
 });
 
 test("network failure and timeout are distinguished, with safe diagnostics", async () => {
   const base: LlmConfig = {
     apiKey: "test-key-not-real",
-    baseUrl: "http://127.0.0.1:1/v1beta/openai/",
-    model: "gemini-3.8-flash",
+    baseUrl: "http://127.0.0.1:1/v1/",
+    model: "z-ai/glm-5.3-flash",
     reasoningEffort: "low",
     timeoutMs: 2000,
     sessionLimitPerHour: 30,

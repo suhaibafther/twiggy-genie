@@ -82,8 +82,10 @@ Server (`src/server/`):
   repeat executed actions (`TurnExecutor`).
 - `language.ts` — Hinglish/Tanglish intents, number words,
   clear-yes/no. Pure functions, unit-tested.
-- `llm.ts` — Gemini OpenAI-compatible streaming client, verbatim
-  thought-signature pass-back, rate limiter.
+- `llm.ts` — OpenAI-compatible streaming client (NVIDIA free API
+  by default, Gemini by env), provider-aware `reasoning_effort`
+  (Gemini host only), verbatim thought-signature pass-back, rate
+  limiter.
 - `suggestions.ts` — time buckets (Asia/Kolkata), Open-Meteo weather
   (no key, cached, null on failure).
 - `store.ts` / `postgres-store.ts` — async Store interface; memory
@@ -131,9 +133,18 @@ Tests/scripts: `test/phase1.test.ts` (10 safety rules),
 - **"Official dataset?"** Not provided yet; generated seed is
   labelled everywhere, and the official JSON/CSV loader is
   fixture-tested so dropping files into `data/` is the only change.
-- **"Real LLM numbers?"** None claimed — no key was configured.
-  Evals run the real model and report latency/tokens once
-  `LLM_API_KEY` is set; until then LLM mode is marked skipped.
+- **"Real LLM numbers?"** None claimed yet. Evals run the real
+  model and report latency/tokens once `LLM_API_KEY` is set in the
+  eval environment; until then LLM mode is marked skipped.
+- **"Why NVIDIA, not Gemini?"** Phase 3 first targeted Gemini, but
+  live Gemini calls timed out after deployment even with low
+  reasoning effort and a 60s timeout. The default switched on
+  21 Dec 2026 to NVIDIA's free OpenAI-compatible API
+  (`z-ai/glm-5.3-flash`, ~40 RPM trial tier for
+  prototyping/evaluation, which fits a competition demo). The
+  safety architecture is provider-independent — the model only
+  proposes tool calls — and Gemini remains one env change away;
+  its `reasoning_effort` field is sent only to the Gemini host.
 - **"Why does group preview replace the host's cart?"** Reusing the
   one confirmation system beats duplicating safety-critical code;
   the UI warns, and the group locks so the preview cannot drift.

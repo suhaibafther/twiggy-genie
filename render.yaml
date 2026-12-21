@@ -1,9 +1,10 @@
 # Render blueprint: one web service serving UI + REST + MCP.
-# Not deployed yet; used when the live link is created.
 # DATABASE_URL must be set in Render's Environment page to a hosted
 # Postgres connection string (free tier) so tokens/orders survive
-# restarts. LLM_API_KEY (Gemini, from Google AI Studio) enables the
-# Phase 3 LLM agent; without it Genie runs rule-based and says so.
+# restarts. LLM_API_KEY (NVIDIA free API, nvapi-... from
+# build.nvidia.com) enables the Phase 3 LLM agent; without it
+# Genie runs rule-based and says so. Switched from Gemini on
+# 21 Dec 2026 after live Gemini calls timed out.
 # sync: false means Render prompts for the value and it is never
 # stored in this repo.
 services:
@@ -22,11 +23,10 @@ services:
       - key: LLM_API_KEY
         sync: false
       - key: LLM_BASE_URL
-        value: "https://generativelanguage.googleapis.com/v1beta/openai/"
+        value: "https://integrate.api.nvidia.com/v1/"
       - key: LLM_MODEL
-        value: "gemini-3.8-flash"
-      # Low thinking effort: the model defaults to medium, which
-      # hung live chat turns past the timeout. Food ordering
-      # needs speed, not deep reasoning.
+        value: "z-ai/glm-5.3-flash"
+      # Gemini-only thinking effort, kept for env-configured
+      # Gemini; it is never sent to the NVIDIA endpoint.
       - key: LLM_REASONING_EFFORT
         value: "low"
