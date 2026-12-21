@@ -54,7 +54,7 @@ function llmAgent(commerce: Commerce, stub: LlmStub, overrides: Partial<LlmConfi
     llm: {
       apiKey: "test-key-not-real",
       baseUrl: stub.baseUrl,
-      model: "z-ai/glm-5.3-flash",
+      model: "nvidia/nemotron-3.5-lightning-30b-a3b",
       reasoningEffort: "low",
       timeoutMs: 2000,
       sessionLimitPerHour: 30,
@@ -68,7 +68,7 @@ test("config: env defaults are the NVIDIA endpoint and model; no key means no LL
   const empty = llmConfigFromEnv({});
   assert.equal(empty.apiKey, undefined);
   assert.equal(empty.baseUrl, "https://integrate.api.nvidia.com/v1/");
-  assert.equal(empty.model, "z-ai/glm-5.3-flash");
+  assert.equal(empty.model, "nvidia/nemotron-3.5-lightning-30b-a3b");
   // Gemini-only low reasoning default (kept for env-configured
   // Gemini) and a 60s timeout.
   assert.equal(empty.reasoningEffort, "low");
@@ -140,7 +140,7 @@ test("tool-call round trip: extra fields and thought signature returned verbatim
 
     assert.equal(stub.requests.length, 2);
     assert.equal(stub.requests[0]?.authorization, "Bearer test-key-not-real");
-    assert.equal(stub.requests[0]?.body.model, "z-ai/glm-5.3-flash");
+    assert.equal(stub.requests[0]?.body.model, "nvidia/nemotron-3.5-lightning-30b-a3b");
     assert.equal(
       stub.requests[0]?.body.reasoning_effort,
       undefined,
@@ -422,7 +422,7 @@ test("reasoning_effort is sent only to Gemini, never to NVIDIA/other endpoints",
   const base: LlmConfig = {
     apiKey: "test-key-not-real",
     baseUrl: "https://integrate.api.nvidia.com/v1/",
-    model: "z-ai/glm-5.3-flash",
+    model: "nvidia/nemotron-3.5-lightning-30b-a3b",
     reasoningEffort: "medium",
     timeoutMs: 2000,
     sessionLimitPerHour: 30,
@@ -430,7 +430,7 @@ test("reasoning_effort is sent only to Gemini, never to NVIDIA/other endpoints",
   };
   try {
     await streamChatCompletion(base, [{ role: "user", content: "hi" }], () => {});
-    assert.equal(bodies[0]?.model, "z-ai/glm-5.3-flash");
+    assert.equal(bodies[0]?.model, "nvidia/nemotron-3.5-lightning-30b-a3b");
     assert.equal(bodies[0]?.reasoning_effort, undefined, "NVIDIA must not receive reasoning_effort");
 
     await streamChatCompletion(
@@ -452,7 +452,7 @@ test("network failure and timeout are distinguished, with safe diagnostics", asy
   const base: LlmConfig = {
     apiKey: "test-key-not-real",
     baseUrl: "http://127.0.0.1:1/v1/",
-    model: "z-ai/glm-5.3-flash",
+    model: "nvidia/nemotron-3.5-lightning-30b-a3b",
     reasoningEffort: "low",
     timeoutMs: 2000,
     sessionLimitPerHour: 30,

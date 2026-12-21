@@ -38,7 +38,7 @@ No secrets or API keys are needed to run locally. With
 tokens, carts, orders and chat sessions survive restarts; without it
 an in-memory store is used. With `LLM_API_KEY` set (NVIDIA free
 API key, `nvapi-...` from build.nvidia.com, server-side only),
-Genie chat uses the LLM agent (`z-ai/glm-5.3-flash` via
+Genie chat uses the LLM agent (`nvidia/nemotron-3.5-lightning-30b-a3b` via
 `https://integrate.api.nvidia.com/v1/` by default); without it the
 rule-based agent runs. Every chat response carries a `mode`
 (`llm` / `rule-based` / `fallback`) so the UI can show which brain
@@ -82,7 +82,7 @@ those flags yourself.
 | 0. Dataset inspection | Done — no official dataset uploaded yet; generated seed (120 restaurants, 3,000 dishes, labelled) behind one adapter in `src/server/data.ts` |
 | 1. Commerce core, contract, safety rules | Done — tests, MCP client test and evals pass (below) |
 | 2. Official data + Postgres persistence | Done in code — official JSON/CSV loader with zod validation in `src/server/data.ts` (fixture-tested), Postgres `Store` selected by `DATABASE_URL`, restart test proves token/order/cart/session survive. Still missing outside the code: the official dataset itself (generated seed still in use, labelled) and a hosted Postgres account/`DATABASE_URL` for the live link |
-| 3. LLM agent (NVIDIA default) | Code + mocked tests done — tool-calling agent behind the same session safety rules, `place_order` intercepted in code, per-session/per-IP rate caps, 429/timeout fallback to rule-based with visible mode. Default provider switched from Gemini to NVIDIA free API (`z-ai/glm-5.3-flash`) on 21 Dec 2026 after live Gemini calls timed out; Gemini remains env-configurable. Real-model eval still pending a real NVIDIA key in the eval environment, so no real-model numbers are claimed (see eval results) |
+| 3. LLM agent (NVIDIA default) | Code + mocked tests done — tool-calling agent behind the same session safety rules, `place_order` intercepted in code, per-session/per-IP rate caps, 429/timeout fallback to rule-based with visible mode. Default provider switched from Gemini to NVIDIA free API on 21 Dec 2026 after live Gemini calls timed out; GLM-5.3-Flash was the first NVIDIA choice but timed out at 60s on live chat, so the default model is `nvidia/nemotron-3.5-lightning-30b-a3b`, verified working live with tool calls (~16.5s turn). Gemini/GLM remain env-configurable. Real-model eval numbers still pending an eval-environment key, so none are claimed (see eval results) |
 | 4. Designed UI (React/Vite) | Done — home, menu, chat+cart, tracking and profile screens served by the same Express service; wireframes in [WIREFRAMES.md](WIREFRAMES.md), screenshot + axe design gate below |
 | 5. Bonus | All 7 shipped in prompt order, each with tests (below) |
 
@@ -211,12 +211,15 @@ tests and commit), with tests written for each safety rule. The
 author reviews and must be able to explain every file in the
 walkthrough (see WALKTHROUGH.md).
 At runtime, Genie calls an OpenAI-compatible LLM when the operator
-sets `LLM_API_KEY` — NVIDIA's free API (`z-ai/glm-5.3-flash`) by
-default since 21 Dec 2026, after live Gemini calls timed out
-(Gemini remains possible by env config). No key is in this repo,
-and none was configured during Phase 3 development, so LLM
-behaviour is so far proven only against a local stubbed endpoint
-in tests; real-model eval numbers are pending a real key.
+sets `LLM_API_KEY` — NVIDIA's free API
+(`nvidia/nemotron-3.5-lightning-30b-a3b`) by default since
+21 Dec 2026, after live Gemini calls timed out and GLM-5.3-Flash
+then timed out at 60s on live chat; Nemotron 3.5 Lightning was
+verified working live with tool calls (~16.5s turn). Gemini/GLM
+remain possible by env config. No key is in this repo, and none
+was configured during Phase 3 development, so LLM behaviour in
+tests is proven against a local stubbed endpoint; real-model eval
+numbers are pending an eval-environment key.
 
 ## Architecture
 

@@ -3,8 +3,11 @@
  *
  * Default provider: NVIDIA's free API (build.nvidia.com), base URL
  * https://integrate.api.nvidia.com/v1/ and model
- * `z-ai/glm-5.3-flash` (fast, agent/tool-oriented). Switched from
- * Gemini on 21 Dec 2026 after live Gemini calls timed out. The
+ * `nvidia/nemotron-3.5-lightning-30b-a3b` (fast, agent/tool-oriented).
+ * Switched from Gemini on 21 Dec 2026 after live Gemini calls timed
+ * out; GLM-5.3-Flash was the first NVIDIA choice but timed out at
+ * 60s on live chat the same day, while Nemotron 3.5 Lightning was
+ * verified working live with tool calls (~16.5s turn). The
  * free tier (~40 requests/minute) is a trial for prototyping /
  * testing / evaluation, not production — that fits this
  * competition demo, and the rule-based fallback protects the demo
@@ -43,7 +46,7 @@ export interface LlmConfig {
 }
 
 export const DEFAULT_LLM_BASE_URL = "https://integrate.api.nvidia.com/v1/";
-export const DEFAULT_LLM_MODEL = "z-ai/glm-5.3-flash";
+export const DEFAULT_LLM_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b";
 /** Gemini's OpenAI-compatible host; only it gets `reasoning_effort`. */
 export const GEMINI_LLM_HOST = "generativelanguage.googleapis.com";
 export const DEFAULT_LLM_TIMEOUT_MS = 60_000;

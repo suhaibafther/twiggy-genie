@@ -219,13 +219,17 @@ Genie has two brains behind one session/safety layer in
 agent answers and every chat response says `mode: "rule-based"`.
 With a key (env only, server-side, never logged or sent to the
 browser; visitors are never asked for one), NVIDIA's free API
-(`z-ai/glm-5.3-flash` at `https://integrate.api.nvidia.com/v1/`)
-is called through its OpenAI-compatible endpoint by
-`src/server/llm.ts`. Provider history, honestly: Phase 3 first
-targeted Gemini (`gemini-3.8-flash`); after deployment, live Gemini
-calls timed out (30s, then still failing with low reasoning effort
-and a 60s timeout), so the default switched to NVIDIA on 21 Dec
-2026. Everything is env-configurable (`LLM_BASE_URL` /
+(`nvidia/nemotron-3.5-lightning-30b-a3b` at
+`https://integrate.api.nvidia.com/v1/`) is called through its
+OpenAI-compatible endpoint by `src/server/llm.ts`. Provider
+history, honestly: Phase 3 first targeted Gemini
+(`gemini-3.8-flash`); after deployment, live Gemini calls timed
+out (30s, then still failing with low reasoning effort and a 60s
+timeout), so the default switched to NVIDIA on 21 Dec 2026.
+GLM-5.3-Flash was the first NVIDIA choice but timed out at 60s on
+live chat; Nemotron 3.5 Lightning was then verified working live
+with tool calls (search → menu → add, ~16.5s turn) and is the
+default model. Everything is env-configurable (`LLM_BASE_URL` /
 `LLM_MODEL` / `LLM_API_KEY`), so Gemini or another
 OpenAI-compatible endpoint remains possible by config alone. The
 Gemini-specific `reasoning_effort` field is sent only when the

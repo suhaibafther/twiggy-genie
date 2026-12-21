@@ -415,7 +415,7 @@ async function mockedStubLatency(
       llm: {
         apiKey: "stub-key-not-real",
         baseUrl: stub.baseUrl,
-        model: "z-ai/glm-5.3-flash",
+        model: "nvidia/nemotron-3.5-lightning-30b-a3b",
         reasoningEffort: "low",
         timeoutMs: 5000,
         sessionLimitPerHour: 30,

@@ -4,7 +4,9 @@
 # restarts. LLM_API_KEY (NVIDIA free API, nvapi-... from
 # build.nvidia.com) enables the Phase 3 LLM agent; without it
 # Genie runs rule-based and says so. Switched from Gemini on
-# 21 Dec 2026 after live Gemini calls timed out.
+# 21 Dec 2026 after live Gemini calls timed out; GLM-5.3-Flash
+# then timed out at 60s live, so the default model is Nemotron
+# 3.5 Lightning, verified working live with tool calls.
 # sync: false means Render prompts for the value and it is never
 # stored in this repo.
 services:
@@ -25,7 +27,7 @@ services:
       - key: LLM_BASE_URL
         value: "https://integrate.api.nvidia.com/v1/"
       - key: LLM_MODEL
-        value: "z-ai/glm-5.3-flash"
+        value: "nvidia/nemotron-3.5-lightning-30b-a3b"
       # Gemini-only thinking effort, kept for env-configured
       # Gemini; it is never sent to the NVIDIA endpoint.
       - key: LLM_REASONING_EFFORT

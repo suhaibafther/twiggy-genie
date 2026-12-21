@@ -140,8 +140,11 @@ Tests/scripts: `test/phase1.test.ts` (10 safety rules),
   live Gemini calls timed out after deployment even with low
   reasoning effort and a 60s timeout. The default switched on
   21 Dec 2026 to NVIDIA's free OpenAI-compatible API
-  (`z-ai/glm-5.3-flash`, ~40 RPM trial tier for
-  prototyping/evaluation, which fits a competition demo). The
+  (`nvidia/nemotron-3.5-lightning-30b-a3b`, ~40 RPM trial tier
+  for prototyping/evaluation, which fits a competition demo).
+  GLM-5.3-Flash was tried first on NVIDIA but timed out at 60s on
+  live chat; Nemotron 3.5 Lightning verified working live with
+  tool calls (~16.5s turn). The
   safety architecture is provider-independent — the model only
   proposes tool calls — and Gemini remains one env change away;
   its `reasoning_effort` field is sent only to the Gemini host.
