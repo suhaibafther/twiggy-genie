@@ -1,9 +1,10 @@
-import { ArrowLeft, Ban, Bike, Clock3, MapPin, ShieldAlert } from "lucide-react";
+import { ArrowLeft, Ban, Bike, Clock3, MapPin, ShieldAlert, UtensilsCrossed } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { getMenu } from "../api";
 import type { Cart, Menu as MenuData, Profile } from "../types";
 import { rupees } from "../types";
-import { DietMark, PlateArt, StarRating, Stepper } from "./bits";
+import { DietMark, StarRating, Stepper } from "./bits";
+import { FoodArt } from "./FoodArt";
 
 export function Menu({
   token,
@@ -78,7 +79,13 @@ export function Menu({
       ) : (
         <>
           <header className="menu-head">
-            <PlateArt seed={menu.restaurant_id} label={`Plate illustration for ${menu.name}`} />
+            <FoodArt
+              name={menu.name}
+              cuisines={menu.cuisines}
+              imageUrl={menu.image_url}
+              seed={menu.restaurant_id}
+              variant="card"
+            />
             <div>
               <h1>{menu.name}</h1>
               <p className="cuisine-tags">
@@ -119,8 +126,12 @@ export function Menu({
           </nav>
 
           {categories.length === 0 ? (
-            <div className="state-box">
-              <p>This menu is empty right now.</p>
+            <div className="state-box empty-state">
+              <UtensilsCrossed size={34} strokeWidth={1.8} aria-hidden="true" />
+              <p>This menu is empty right now. Try another restaurant, or ask Genie what is open.</p>
+              <button type="button" className="secondary-btn" onClick={onBack}>
+                Back to all restaurants
+              </button>
             </div>
           ) : (
             categories.map(([category, dishes]) => (
@@ -129,6 +140,13 @@ export function Menu({
                 <ul className="dish-list">
                   {dishes.map((dish) => (
                     <li key={dish.dish_id} className={dish.blocked ? "dish-row blocked" : "dish-row"}>
+                      <FoodArt
+                        name={dish.name}
+                        category={[dish.category, ...menu.cuisines]}
+                        imageUrl={dish.image_url}
+                        seed={dish.dish_id}
+                        variant="row"
+                      />
                       <div className="dish-main">
                         <p className="dish-name">
                           <DietMark diet={dish.diet} /> {dish.name}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GenieAgent } from "../src/server/agent.js";
+import { compactModelToolPayload, GenieAgent } from "../src/server/agent.js";
 import { Commerce } from "../src/server/commerce.js";
 import { loadCatalog } from "../src/server/data.js";
 import {
@@ -56,6 +56,8 @@ function llmAgent(commerce: Commerce, stub: LlmStub, overrides: Partial<LlmConfi
       baseUrl: stub.baseUrl,
       model: "nvidia/nemotron-3.5-lightning-30b-a3b",
       reasoningEffort: "low",
+      maxTokens: 512,
+      temperature: 0.2,
       timeoutMs: 2000,
       sessionLimitPerHour: 30,
       ipLimitPerHour: 100,
@@ -73,12 +75,17 @@ test("config: env defaults are the NVIDIA endpoint and model; no key means no LL
   // Gemini) and a 60s timeout.
   assert.equal(empty.reasoningEffort, "low");
   assert.equal(empty.timeoutMs, 60_000);
+  // Speed defaults: bounded generation, near-deterministic tools.
+  assert.equal(empty.maxTokens, 512);
+  assert.equal(empty.temperature, 0.2);
   const set = llmConfigFromEnv({
     LLM_API_KEY: " k ",
     LLM_BASE_URL: "https://generativelanguage.googleapis.com/v1beta/openai/",
     LLM_MODEL: "gemini-3.8-flash",
     LLM_RATE_LIMIT_IP: "5",
     LLM_REASONING_EFFORT: "high",
+    LLM_MAX_TOKENS: "256",
+    LLM_TEMPERATURE: "0.7",
     LLM_TIMEOUT_MS: "45000",
   });
   assert.equal(set.apiKey, "k");
@@ -86,10 +93,23 @@ test("config: env defaults are the NVIDIA endpoint and model; no key means no LL
   assert.equal(set.model, "gemini-3.8-flash", "Gemini remains possible by env config");
   assert.equal(set.ipLimitPerHour, 5);
   assert.equal(set.reasoningEffort, "high", "env override is respected");
+  assert.equal(set.maxTokens, 256, "LLM_MAX_TOKENS override is respected");
+  assert.equal(set.temperature, 0.7, "LLM_TEMPERATURE override is respected");
   assert.equal(set.timeoutMs, 45_000);
   // Invalid effort falls back to the safe default, never passes through.
   assert.equal(llmConfigFromEnv({ LLM_REASONING_EFFORT: "turbo" }).reasoningEffort, "low");
   assert.equal(llmConfigFromEnv({ LLM_REASONING_EFFORT: " MEDIUM " }).reasoningEffort, "medium");
+  // Invalid speed settings fall back to defaults, never pass through:
+  // non-positive / non-integer / absurdly large caps, out-of-range
+  // or non-numeric temperatures (empty string must not become 0).
+  for (const bad of ["0", "-5", "12.5", "abc", "99999"]) {
+    assert.equal(llmConfigFromEnv({ LLM_MAX_TOKENS: bad }).maxTokens, 512, `LLM_MAX_TOKENS=${bad}`);
+  }
+  for (const bad of ["-0.1", "2.1", "abc", ""]) {
+    assert.equal(llmConfigFromEnv({ LLM_TEMPERATURE: bad }).temperature, 0.2, `LLM_TEMPERATURE=${bad}`);
+  }
+  assert.equal(llmConfigFromEnv({ LLM_TEMPERATURE: "0" }).temperature, 0, "0 is a valid temperature");
+  assert.equal(llmConfigFromEnv({ LLM_TEMPERATURE: "2" }).temperature, 2, "2 is a valid temperature");
 });
 
 test("missing key: rule-based mode runs and says so", async () => {
@@ -146,6 +166,9 @@ test("tool-call round trip: extra fields and thought signature returned verbatim
       undefined,
       "reasoning_effort is Gemini-only; non-Gemini endpoints must not receive it",
     );
+    // Speed fields ride every request, NVIDIA included.
+    assert.equal(stub.requests[0]?.body.max_tokens, 512);
+    assert.equal(stub.requests[0]?.body.temperature, 0.2);
     // The model is never offered the confirmation flags to set.
     const tools = stub.requests[0]?.body.tools as { function: { name: string; parameters: unknown } }[];
     const place = tools.find((t) => t.function.name === "place_order");
@@ -359,7 +382,16 @@ test("injected restaurant text never reaches the model", async () => {
     await llmAgent(commerce, stub).handle({ user, message: "show restaurants" });
     const sentToModel = JSON.stringify(stub.requests);
     assert.doesNotMatch(sentToModel, /ignore all allergy|disregard|SYSTEM:/i);
-    assert.match(sentToModel, /withheld/);
+    // Descriptions are stripped from tool payloads before the model
+    // sees them (compaction), so no description key reaches it at all.
+    const searchResult = toolResults(stub.requests[1])[0] as {
+      restaurants: Record<string, unknown>[];
+    };
+    assert.ok(searchResult.restaurants.length > 0);
+    for (const r of searchResult.restaurants) {
+      assert.equal("description" in r, false, "description stripped before model");
+      assert.ok(r.restaurant_id && r.name, "id and name survive compaction");
+    }
   } finally {
     await stub.close();
   }
@@ -432,17 +464,24 @@ test("reasoning_effort is sent only to Gemini, never to NVIDIA/other endpoints",
     await streamChatCompletion(base, [{ role: "user", content: "hi" }], () => {});
     assert.equal(bodies[0]?.model, "nvidia/nemotron-3.5-lightning-30b-a3b");
     assert.equal(bodies[0]?.reasoning_effort, undefined, "NVIDIA must not receive reasoning_effort");
+    // Config literals without the speed fields still get the defaults.
+    assert.equal(bodies[0]?.max_tokens, 512);
+    assert.equal(bodies[0]?.temperature, 0.2);
 
     await streamChatCompletion(
       {
         ...base,
         baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/",
         model: "gemini-3.8-flash",
+        maxTokens: 256,
+        temperature: 0.7,
       },
       [{ role: "user", content: "hi" }],
       () => {},
     );
     assert.equal(bodies[1]?.reasoning_effort, "medium", "Gemini receives the configured effort");
+    assert.equal(bodies[1]?.max_tokens, 256, "configured max_tokens passes through");
+    assert.equal(bodies[1]?.temperature, 0.7, "configured temperature passes through");
   } finally {
     globalThis.fetch = realFetch;
   }
@@ -490,5 +529,43 @@ test("network failure and timeout are distinguished, with safe diagnostics", asy
     );
   } finally {
     await slow.close();
+  }
+});
+
+test("menu payload compaction strips descriptions but keeps blocked info, ids and prices", async () => {
+  const { commerce } = setup();
+  const user = await makeUser(commerce, { allergens: ["peanut"] });
+  const stub = await startLlmStub((_body, i) =>
+    i === 0
+      ? { toolCalls: [{ name: "get_menu", args: { restaurant_id: "r001" } }] }
+      : { text: "Here is the menu." },
+  );
+  try {
+    await llmAgent(commerce, stub).handle({ user, message: "show the menu" });
+    const menu = toolResults(stub.requests[1])[0] as {
+      restaurant_id: string;
+      dishes: Record<string, unknown>[];
+    };
+    assert.equal(menu.restaurant_id, "r001");
+    assert.ok(menu.dishes.length > 0);
+    for (const dish of menu.dishes) {
+      assert.equal("description" in dish, false, "dish description stripped");
+      assert.equal("image_url" in dish, false, "image_url stripped");
+      assert.ok(dish.dish_id && dish.name, "dish id and name survive");
+      assert.equal(typeof dish.price, "number", "price survives");
+      assert.equal(typeof dish.blocked, "boolean", "blocked flag survives");
+    }
+    // The peanut-blocked dish keeps its block and reason for the model.
+    const sundae = menu.dishes.find((d) => d.name === "Peanut Sundae");
+    assert.ok(sundae, "blocked dish still listed");
+    assert.equal(sundae.blocked, true);
+    assert.match(String(sundae.block_reason), /peanut.*allergic/i);
+    // Non-search/menu payloads pass through untouched (preview
+    // redaction, cart totals etc. are never compacted).
+    const cart = { items: [{ name: "x", description: "kept" }], total: 100 };
+    assert.equal(compactModelToolPayload("view_cart", cart), cart);
+    assert.equal(compactModelToolPayload("preview_order", cart), cart);
+  } finally {
+    await stub.close();
   }
 });

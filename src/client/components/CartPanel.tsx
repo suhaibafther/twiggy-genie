@@ -1,7 +1,8 @@
-import { ReceiptText, ShieldCheck, Trash2 } from "lucide-react";
+import { ReceiptText, ShieldCheck, ShoppingBag, Trash2 } from "lucide-react";
 import type { Cart } from "../types";
 import { rupees } from "../types";
 import { Stepper } from "./bits";
+import { FoodArt } from "./FoodArt";
 
 /**
  * The steel tiffin signature: one tier per distinct dish, up to four,
@@ -130,6 +131,11 @@ export function CartPanel({
         <div>
           <h2 className="cart-title">
             <ReceiptText size={20} aria-hidden="true" /> Your cart
+            {itemCount > 0 && (
+              <span key={itemCount} className="cart-badge">
+                {itemCount}
+              </span>
+            )}
           </h2>
           <p className="muted">
             {cart.restaurant_name ? `From ${cart.restaurant_name}` : "Add a dish and it lands in the tiffin."}
@@ -138,12 +144,16 @@ export function CartPanel({
       </div>
 
       {cart.items.length === 0 ? (
-        <p className="empty-note">Your cart is empty. Browse a menu, or ask Genie for a dish by name.</p>
+        <div className="empty-note cart-empty">
+          <ShoppingBag size={30} strokeWidth={1.8} aria-hidden="true" />
+          <p>Your cart is empty. Browse a menu, or ask Genie for a dish by name.</p>
+        </div>
       ) : (
         <>
           <ul className="cart-items">
             {cart.items.map((item) => (
               <li key={item.dish_id}>
+                <FoodArt name={item.name} imageUrl={item.image_url} seed={item.dish_id} variant="thumb" />
                 <span className="cart-item-name">{item.name}</span>
                 <Stepper
                   quantity={item.quantity}

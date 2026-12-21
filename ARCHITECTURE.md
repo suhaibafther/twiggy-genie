@@ -113,9 +113,9 @@ restart test runs the real SQL against pg-mem, an in-process Postgres
 emulation. That proves the SQL, schema boot and restart logic; it
 does not prove a hosted provider (wire protocol, TLS, limits). A
 hosted Postgres account and `DATABASE_URL` on the live service are
-still needed, and the dataset is still the labelled generated seed
-until the official files land in `data/` — the loader for them
-(JSON or CSV, zod-validated, loud failure) is fixture-tested.
+is live on the deployment (Neon, verified 21 Dec), and the official
+dataset landed in `data/` on 21 Dec 2026 (downloaded from the
+AccioJob brief; adapter mapping documented in `src/server/data.ts`).
 
 ## Frontend (Phase 4)
 
@@ -199,10 +199,11 @@ safety-critical code in the project, which is worse.
 - **Async store interface, memory default**: tests and local runs
   stay zero-config; production sets `DATABASE_URL` and gets restart
   survival until 31 Jan. Cost: every store-touching call is awaited.
-- **Generated seed behind one adapter**: the official dataset was not
-  available in Phase 0 or Phase 2. The adapter already loads and
-  validates official JSON/CSV from `data/`; the core never sees raw
-  dataset rows, and nothing else changes when the files arrive.
+- **Official dataset behind one adapter**: downloaded 21 Dec 2026
+  into `data/`; the adapter maps official schema (veg_type,
+  jain_friendly, dairy→milk, price_band, lat/lng haversine ETA) to
+  internal types, ids unchanged. Generated seed is only a labelled
+  fallback for tests/empty data dir.
 - **Rule-based agent first**: every safety rule is testable without a
   model. Phase 3 added LLM tool-calling behind the same session
   rules, with a fallback that cannot repeat actions already executed

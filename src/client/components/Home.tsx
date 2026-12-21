@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { getSuggestions, type RestaurantFilters, searchRestaurants } from "../api";
 import type { Profile, Restaurant, Suggestions } from "../types";
 import { rupees } from "../types";
-import { PlateArt, StarRating } from "./bits";
+import { StarRating } from "./bits";
+import { FoodArt } from "./FoodArt";
 
 const CUISINES = ["South Indian", "North Indian", "Biryani", "Chinese", "Italian", "Continental", "Seafood"];
 
@@ -210,6 +211,13 @@ export function Home({
           <ul className="suggestion-list">
             {suggestions.dishes.map((dish) => (
               <li key={dish.dish_id} className="suggestion-row">
+                <FoodArt
+                  name={dish.name}
+                  category={dish.category}
+                  imageUrl={dish.image_url}
+                  seed={dish.dish_id}
+                  variant="thumb"
+                />
                 <span className="cart-item-name">
                   {dish.name}{" "}
                   <span className="muted small">
@@ -263,9 +271,12 @@ export function Home({
         <ul className="restaurant-list">
           {results.map((r) => (
             <li key={r.restaurant_id} className={r.is_open ? "restaurant-row" : "restaurant-row closed"}>
-              <PlateArt
-                seed={r.restaurant_id + r.cuisines.join()}
-                label={`Plate illustration for ${r.name}`}
+              <FoodArt
+                name={r.name}
+                cuisines={r.cuisines}
+                imageUrl={r.image_url}
+                seed={r.restaurant_id}
+                variant="card"
               />
               <div className="restaurant-main">
                 <h3>{r.name}</h3>
@@ -295,7 +306,7 @@ export function Home({
                 type="button"
                 className="secondary-btn menu-btn"
                 onClick={() => onOpenMenu(r.restaurant_id)}
-                aria-label={r.is_open ? `See menu of ${r.name}` : `See menu of ${r.name} (closed now)`}
+                aria-label={r.is_open ? `See menu of ${r.name}` : `View menu of ${r.name} (closed now)`}
               >
                 {r.is_open ? "Menu" : "View menu"}
               </button>

@@ -1,4 +1,4 @@
-import { Minus, Plus, Search, ShoppingBag, UserPlus, Users } from "lucide-react";
+import { Minus, Plus, Search, SearchX, ShoppingBag, UserPlus, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
   addGroupItem,
@@ -14,6 +14,7 @@ import {
 } from "../api";
 import type { Diet, DishSearchResult, GroupView } from "../types";
 import { ALLERGENS, DIET_LABELS, rupees } from "../types";
+import { FoodArt } from "./FoodArt";
 
 /**
  * Shared-link group order (Phase 5). Host creates a group and shares
@@ -41,6 +42,7 @@ export function Group({
   const [joinAllergens, setJoinAllergens] = useState<string[]>([]);
   const [dishQuery, setDishQuery] = useState("");
   const [dishResults, setDishResults] = useState<DishSearchResult[]>([]);
+  const [dishSearched, setDishSearched] = useState(false);
   const [preview, setPreview] = useState<GroupPreview["preview"] | null>(null);
   const [secondYes, setSecondYes] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -249,11 +251,15 @@ export function Group({
               {group.restaurant_name ? ` · ${group.restaurant_name}` : ""}
             </h2>
             {group.items.length === 0 ? (
-              <p className="muted">Nothing added yet. Search a dish below.</p>
+              <div className="empty-note cart-empty">
+                <ShoppingBag size={30} strokeWidth={1.8} aria-hidden="true" />
+                <p>Nothing added yet. Search a dish below and it lands in the shared cart.</p>
+              </div>
             ) : (
               <ul className="cart-items">
                 {group.items.map((item) => (
                   <li key={item.dish_id}>
+                    <FoodArt name={item.name} seed={item.dish_id} variant="thumb" />
                     <span className="cart-item-name">
                       {item.name} <span className="muted small">(added by {item.added_by})</span>
                     </span>
@@ -415,7 +421,10 @@ export function Group({
                 className="search-row"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  void act(async () => setDishResults(await searchDishes(token, dishQuery)));
+                  void act(async () => {
+                    setDishResults(await searchDishes(token, dishQuery));
+                    setDishSearched(true);
+                  });
                 }}
               >
                 <label className="sr-only" htmlFor="group-dish-search">
@@ -432,9 +441,22 @@ export function Group({
                   <Search size={16} aria-hidden="true" /> Search
                 </button>
               </form>
+              {dishSearched && dishResults.length === 0 && (
+                <div className="empty-note cart-empty" role="status">
+                  <SearchX size={30} strokeWidth={1.8} aria-hidden="true" />
+                  <p>No dishes match that search. Try a shorter name, like dosa or biryani.</p>
+                </div>
+              )}
               <ul className="cart-items">
                 {dishResults.map((dish) => (
                   <li key={dish.dish_id}>
+                    <FoodArt
+                      name={dish.name}
+                      category={dish.category}
+                      imageUrl={dish.image_url}
+                      seed={dish.dish_id}
+                      variant="thumb"
+                    />
                     <span className="cart-item-name">
                       {dish.name}{" "}
                       <span className="muted small">

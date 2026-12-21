@@ -1,7 +1,9 @@
 import { Minus, Plus, Star } from "lucide-react";
+import type { CSSProperties } from "react";
 import { DIET_LABELS, type Diet } from "../types";
 
-/** Small shared pieces: diet mark, stepper, original plate artwork. */
+/** Small shared pieces: diet mark, stepper, confetti, star rating.
+ *  Dish/restaurant artwork lives in FoodArt.tsx. */
 
 /**
  * Veg/non-veg mark: shape + word, never colour alone. Jain/veg/
@@ -85,43 +87,45 @@ export function Stepper({
 }
 
 /**
- * Original SVG plate motif, tinted by cuisine. No stock photos, no
- * copied brand assets — a steel plate, a leaf and steam lines.
+ * Order-success confetti-lite: CSS-only pieces bursting once on mount.
+ * Deterministic offsets (no Math.random, no layout shift: the layer is
+ * absolutely positioned and pointer-transparent). Hidden entirely under
+ * prefers-reduced-motion. Decorative, so aria-hidden.
  */
-export function PlateArt({ seed, label }: { seed: string; label: string }) {
-  let hash = 0;
-  for (const ch of seed) hash = (hash * 31 + ch.charCodeAt(0)) % 997;
-  const accents = ["#0B5D43", "#9E174E", "#9A4A08"];
-  const accent = accents[hash % accents.length] as string;
-  const dots = [0, 1, 2, 3, 4].map((i) => ({
-    cx: 26 + ((hash >> (i + 2)) % 44),
-    cy: 30 + ((hash >> (i + 5)) % 34),
-    r: 3 + ((hash >> i) % 4),
-  }));
+const CONFETTI_COLOURS = ["#F0B429", "#9E174E", "#0B5D43", "#E0651F", "#2E86AB", "#F6C453"];
+
+export function ConfettiLite() {
+  const pieces = Array.from({ length: 22 }, (_, i) => {
+    const angle = (i / 22) * Math.PI * 2;
+    const dist = 74 + ((i * 37) % 64);
+    return {
+      key: `confetti-${i}`,
+      x: Math.round(Math.cos(angle) * dist),
+      y: Math.round(Math.sin(angle) * dist * 0.72 - 26),
+      rotate: ((i * 53) % 340) - 170,
+      delay: (i % 6) * 36,
+      colour: CONFETTI_COLOURS[i % CONFETTI_COLOURS.length] as string,
+      round: i % 3 === 0,
+    };
+  });
   return (
-    <svg className="plate-art" viewBox="0 0 96 96" role="img" aria-label={label}>
-      <defs>
-        <linearGradient id={`plate-bg-${hash}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#073B2C" />
-          <stop offset="100%" stopColor={accent} />
-        </linearGradient>
-      </defs>
-      <rect width="96" height="96" fill={`url(#plate-bg-${hash})`} />
-      <circle cx="48" cy="52" r="34" fill="#FFFFFF" stroke="#152321" strokeOpacity="0.4" strokeWidth="3" />
-      <circle cx="48" cy="52" r="25" fill="none" stroke={accent} strokeWidth="4" />
-      {dots.map((d) => (
-        <circle key={`${d.cx}-${d.cy}-${d.r}`} cx={d.cx} cy={d.cy} r={d.r} fill={accent} />
+    <span className="confetti" aria-hidden="true">
+      {pieces.map((piece) => (
+        <i
+          key={piece.key}
+          className={piece.round ? "confetti-piece confetti-round" : "confetti-piece"}
+          style={
+            {
+              background: piece.colour,
+              animationDelay: `${piece.delay}ms`,
+              "--confetti-x": `${piece.x}px`,
+              "--confetti-y": `${piece.y}px`,
+              "--confetti-r": `${piece.rotate}deg`,
+            } as CSSProperties
+          }
+        />
       ))}
-      <path
-        d="M38 18 q3 -6 0 -11 M48 18 q3 -6 0 -11 M58 18 q3 -6 0 -11"
-        fill="none"
-        stroke="#FBF6EC"
-        strokeOpacity="0.85"
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
-      <path d="M66 70 q12 -2 14 -14 q-12 2 -14 14 Z" fill="#0B5D43" />
-    </svg>
+    </span>
   );
 }
 

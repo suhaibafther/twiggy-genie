@@ -37,6 +37,7 @@
     "build": "tsc -p tsconfig.build.json && vite build",
     "dev": "tsx watch src/server/index.ts",
     "eval": "tsx scripts/eval.ts",
+    "eval:live": "tsx scripts/eval-live.ts",
     "format": "biome format --write src test scripts vite.config.ts",
     "lint": "biome check src test scripts vite.config.ts",
     "start": "node dist/server/index.js",

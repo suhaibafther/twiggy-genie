@@ -1,30 +1,22 @@
-# Official dataset goes here
+# Official dataset (integrated 21 Dec 2026)
 
-Phase 0 and Phase 2 checks (21 Dec 2026): this folder had no official
-dataset, only this README. Until the official files are added here,
-the app uses a clearly labelled generated seed (120 restaurants,
-3,000 dishes) from `src/server/data.ts`, and evals run 42 generated
-intents (32 English + 10 Hinglish/Tanglish). Nothing here is invented official data.
+Downloaded from the AccioJob India AI Open Round 2 brief's Dataset
+button (`twiggy_genie_v1.zip`) on 21 Dec 2026 and copied here
+unchanged: `restaurants.json` / `.csv` (120, R001-R120),
+`dishes.json` / `.csv` (3,000, D0001-D3000), `intents.json` (40).
+The dataset's own notes are in `DATASET-README.md`. Ids are kept
+exactly as issued — hidden tests use them (`get_menu` R001,
+`add_to_cart` D0001).
 
-The load path is real and tested with fixtures in `test/fixtures/`
-(labelled test data, not official). Drop in either pair and it is
-loaded and validated with zod at boot, failing loudly on bad rows:
+The adapter in `src/server/data.ts` maps the official schema to
+internal types: `cuisine` -> `cuisines[]`, `price_band` ->
+price-for-two, `lat`/`lng` -> haversine distance to the city centre
+(ETA = dish prep + travel), `open_hours`/`is_open`, dish
+`veg_type` + `jain_friendly` -> diet ladder, allergen `dairy` ->
+`milk`, and `spice_level`/`rating`/`prep_minutes` preserved.
+Some restaurant descriptions contain prompt injections; they are
+withheld from every tool result by the commerce core.
 
-- `restaurants.json` + `dishes.json` (JSON arrays of row objects), or
-- `restaurants.csv` + `dishes.csv` (header row; list fields use `|`)
-
-Row fields (camelCase or snake_case): restaurant `id, name, city,
-cuisines, rating, priceForTwo, prepMinutes, distanceKm, isOpen,
-description`; dish `id, restaurantId, name, category, price, diet`
-(`jain|veg|eggetarian|nonveg`), `allergens` (standard names),
-`description`.
-
-Official eval intents: `intents.json` (or `sample_intents.json` /
-`intents.csv`) with rows like
-`{name, diet, allergens, city, budget, messages: [...]}` plus optional
-`expect_contains` / `expect_order`. `npm run eval` runs them when
-present and states which intents ran in `eval-results.md`.
-
-Only the adapter in `src/server/data.ts` knows the raw dataset shape;
-the commerce core consumes the internal types in
-`src/server/types.ts`, never raw dataset rows.
+If these files are absent, the app falls back to a clearly labelled
+generated seed (unit tests use that path). `npm run eval` runs the
+40 official intents with their `expect` blocks checked.

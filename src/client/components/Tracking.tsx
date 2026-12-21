@@ -12,6 +12,8 @@ import { useEffect, useState } from "react";
 import { cancelOrder, listOrders, subscribeOrderEvents, trackOrder } from "../api";
 import type { Order, OrderStatus, Profile } from "../types";
 import { rupees } from "../types";
+import { ConfettiLite } from "./bits";
+import { FoodArt } from "./FoodArt";
 
 const FLOW: { status: OrderStatus; label: string; Icon: typeof ReceiptText }[] = [
   { status: "PLACED", label: "Placed", Icon: ReceiptText },
@@ -138,10 +140,19 @@ export function Tracking({
             </div>
           ) : (
             <>
-              <p className="eta-label">{order.status === "DELIVERED" ? "Delivered" : "Arriving in about"}</p>
-              <p className="eta-big">
-                {order.status === "DELIVERED" ? "Enjoy your meal" : `${order.etaMinutes} min`}
-              </p>
+              <div className="order-success">
+                {order.status === "PLACED" && <ConfettiLite key={order.id} />}
+                <p className="eta-label">
+                  {order.status === "DELIVERED"
+                    ? "Delivered"
+                    : order.status === "PLACED"
+                      ? "Order placed — arriving in about"
+                      : "Arriving in about"}
+                </p>
+                <p className="eta-big">
+                  {order.status === "DELIVERED" ? "Enjoy your meal" : `${order.etaMinutes} min`}
+                </p>
+              </div>
               <ol className="route" aria-label="Order progress">
                 {FLOW.map((step, i) => {
                   const state = i < currentIndex ? "done" : i === currentIndex ? "current" : "upcoming";
@@ -177,6 +188,7 @@ export function Tracking({
             <ul className="cart-items">
               {order.lines.map((line) => (
                 <li key={line.dishId}>
+                  <FoodArt name={line.name} seed={line.dishId} variant="thumb" />
                   <span className="cart-item-name">
                     {line.name} × {line.quantity}
                   </span>

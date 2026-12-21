@@ -23,6 +23,8 @@ export interface Restaurant {
   distance_km: number;
   is_open: boolean;
   description: string;
+  /** Optional photo; FoodArt generates premium art when absent. */
+  image_url?: string | null;
 }
 
 export interface Dish {
@@ -36,6 +38,7 @@ export interface Dish {
   description: string;
   blocked: boolean;
   block_reason: string | null;
+  image_url?: string | null;
 }
 
 export interface Menu extends Restaurant {
@@ -48,6 +51,7 @@ export interface CartItem {
   quantity: number;
   unit_price: number;
   line_total: number;
+  image_url?: string | null;
 }
 
 export interface Cart {

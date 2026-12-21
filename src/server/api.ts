@@ -70,7 +70,7 @@ export function createApp(commerce: Commerce, agent = new GenieAgent(commerce)):
     res.json({
       ok: true,
       service: "twiggy-genie",
-      catalog: commerce.catalogSource,
+      catalog: commerce.catalogSource === "official" ? "official-dataset" : commerce.catalogSource,
       store: commerce.store.kind,
       // Which Genie brain is configured; the key itself never leaves env.
       agent_mode: agent.configuredMode,

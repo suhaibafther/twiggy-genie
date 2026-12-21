@@ -44,6 +44,15 @@ export interface Restaurant {
   isOpen: boolean;
   /** Untrusted text from the dataset. Never pass raw to an assistant. */
   description: string;
+  /** Optional photo from the official dataset; UI falls back to generated art. */
+  imageUrl?: string;
+  /** Official dataset coordinates; ETA travel time is haversine from city centre. */
+  lat?: number;
+  lng?: number;
+  /** Official dataset opening hours, e.g. "10:00-23:00" (display; isOpen gates orders). */
+  openHours?: string;
+  /** Official dataset price band 1-4; priceForTwo is derived from it. */
+  priceBand?: number;
 }
 
 export interface Dish {
@@ -56,6 +65,13 @@ export interface Dish {
   diet: Diet;
   allergens: Allergen[];
   description: string;
+  /** Optional photo from the official dataset; UI falls back to generated art. */
+  imageUrl?: string;
+  /** Official dataset extras, preserved for UI/agent ranking. */
+  spiceLevel?: number;
+  rating?: number;
+  prepMinutes?: number;
+  jainFriendly?: boolean;
 }
 
 export interface UserProfile {

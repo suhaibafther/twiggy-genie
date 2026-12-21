@@ -79,11 +79,11 @@ those flags yourself.
 
 | Phase | Status |
 |---|---|
-| 0. Dataset inspection | Done — no official dataset uploaded yet; generated seed (120 restaurants, 3,000 dishes, labelled) behind one adapter in `src/server/data.ts` |
+| 0. Dataset inspection | Done — official dataset downloaded from the AccioJob brief 21 Dec 2026 into `data/` (120 restaurants R001–R120, 3,000 dishes D0001–D3000, 40 intents); adapter in `src/server/data.ts`, generated seed only as labelled fallback |
 | 1. Commerce core, contract, safety rules | Done — tests, MCP client test and evals pass (below) |
-| 2. Official data + Postgres persistence | Done in code — official JSON/CSV loader with zod validation in `src/server/data.ts` (fixture-tested), Postgres `Store` selected by `DATABASE_URL`, restart test proves token/order/cart/session survive. Live link runs on hosted Neon Postgres (`store:"postgres"` in `/api/health`, verified 21 Dec). Still missing outside the code: the official dataset itself (generated seed still in use, labelled; support asked, no reply yet) |
-| 3. LLM agent (NVIDIA default) | Code + mocked tests done — tool-calling agent behind the same session safety rules, `place_order` intercepted in code, per-session/per-IP rate caps, 429/timeout fallback to rule-based with visible mode. Default provider switched from Gemini to NVIDIA free API on 21 Dec 2026 after live Gemini calls timed out; GLM-5.3-Flash was the first NVIDIA choice but timed out at 60s on live chat, so the default model is `nvidia/nemotron-3.5-lightning-30b-a3b`, verified working live with tool calls (~16.5s turn). Gemini/GLM remain env-configurable. Real-model eval numbers still pending an eval-environment key, so none are claimed (see eval results) |
-| 4. Designed UI (React/Vite) | Done + premium redesign 21 Dec — Lucide icon system, refined ink/cream/leaf/beet/copper palette (WCAG AA computed), glass header/cart, chat thinking state + markdown + starter chips; home, menu, chat+cart, tracking, profile, group and connect screens; wireframes in [WIREFRAMES.md](WIREFRAMES.md), screenshot + axe design gate below (0 violations, 360/1440) |
+| 2. Official data + Postgres persistence | Done in code — official JSON/CSV loader with zod validation in `src/server/data.ts` (fixture-tested), Postgres `Store` selected by `DATABASE_URL`, restart test proves token/order/cart/session survive. Live link runs on hosted Neon Postgres (`store:"postgres"` in `/api/health`, verified 21 Dec). Official dataset integrated 21 Dec (ids kept as issued; `catalog:"official-dataset"` in health after deploy) |
+| 3. LLM agent (NVIDIA default) | Code + mocked tests done — tool-calling agent behind the same session safety rules, `place_order` intercepted in code, per-session/per-IP rate caps, 429/timeout fallback to rule-based with visible mode. Default provider switched from Gemini to NVIDIA free API on 21 Dec 2026 after live Gemini calls timed out; GLM-5.3-Flash was the first NVIDIA choice but timed out at 60s on live chat, so the default model is `nvidia/nemotron-3.5-lightning-30b-a3b`, verified working live with tool calls (~16.5s turn). Gemini/GLM remain env-configurable. Speed pass 21 Dec: max_tokens/temperature caps, tighter prompt, tool-payload compaction (menu payload −26.5%); live-eval sample below. Re-measure live after deploy |
+| 4. Designed UI (React/Vite) | Done + premium redesign 21 Dec — Lucide icon system, refined ink/cream/leaf/beet/copper palette (WCAG AA computed), glass header/cart, chat thinking state + markdown + starter chips, generated FoodArt plate illustrations (deterministic per cuisine/dish, photo `image_url` preferred when present), confetti-lite, 404 view, OG tags/favicon; home, menu, chat+cart, tracking, profile, group and connect screens; wireframes in [WIREFRAMES.md](WIREFRAMES.md), screenshot + axe design gate below (0 violations, 360/1440) |
 | 5. Bonus | All 7 shipped in prompt order, each with tests (below) |
 
 ## Bonus features (Phase 5, all shipped)
@@ -183,17 +183,21 @@ git-ignored), alongside the axe audit output.
 
 ## Eval results
 
-See [eval-results.md](eval-results.md) for the full table from a real
-run: **rule-based mode 42/42 intents passed** (32 English + 10
-Hinglish/Tanglish), **0 constraint violations** (independently
-scanned), avg 1.71 tool calls/intent, ~1 ms/intent in-process,
-₹0 cost. **LLM mode is skipped/pending a real API key** —
-the eval script runs the same intents against the real model when
-`LLM_API_KEY` is set and reports real latency/tokens then; until
-then only a clearly labelled mocked-stub latency is shown. These are
-generated intents on the generated seed: no official intents file
-exists in `data/` yet. When one is added, `npm run eval` runs it
-instead and says so in the output.
+See [eval-results.md](eval-results.md) for the full tables from real
+runs: **official 40 intents 40/40 passed, 0 constraint violations**
+(expect blocks checked: diet/allergen/max_total/confirm/clarifying/
+refuse/injection; 2 dessert-under-₹150 intents are unsatisfiable in
+Mumbai/Hyderabad in the dataset — no such dish exists — and the
+agent correctly refuses), avg 1.02 tool calls/intent, ~2 ms/intent,
+₹0. Generated 42 intents (32 English + 10 Hinglish/Tanglish) also
+pass 42/42 as a regression on the labelled seed.
+**Live real-model sample** (`npm run eval:live`, 5 intents against
+the deployed site, 21 Dec, pre-speed-pass build): 5/5 success,
+0 violations, avg 2.80 tool calls, avg latency 30,472 ms
+(p50 25,388 ms), cost ₹0 (NVIDIA free tier). Full live run:
+`EVAL_LIMIT=20 npm run eval:live -- --write` (sequential, respects
+~40 RPM). Local `npm run eval` LLM mode still runs only when
+`LLM_API_KEY` is set in the eval environment.
 
 One failure found and fixed during Phase 1: the clarifying-question
 options were built with a `Map` from name→dish pairs, which keeps the
@@ -205,7 +209,7 @@ first Connect-page screenshot showed the 8-tool list overlapping at
 the list became stacked rows and the snippet a read-only textarea,
 then the gate re-ran at 0 violations.
 
-Full test suite: **62 tests** (`npm test`), MCP client test
+Full test suite: **77 tests** (`npm test`), MCP client test
 **16/16**, typecheck (server + client), Biome lint, and build all
 pass. See [WALKTHROUGH.md](WALKTHROUGH.md) for the study map.
 
@@ -224,8 +228,11 @@ then timed out at 60s on live chat; Nemotron 3.5 Lightning was
 verified working live with tool calls (~16.5s turn). Gemini/GLM
 remain possible by env config. No key is in this repo, and none
 was configured during Phase 3 development, so LLM behaviour in
-tests is proven against a local stubbed endpoint; real-model eval
-numbers are pending an eval-environment key.
+tests is proven against a local stubbed endpoint; a 5-intent live
+real-model eval sample is recorded above. 21 Dec additions: official
+dataset integration, FoodArt generated plate art + micro-polish,
+LLM speed pass (token caps, prompt/payload trimming), and
+`scripts/eval-live.ts` for real-model evals against the deployment.
 
 ## Architecture
 

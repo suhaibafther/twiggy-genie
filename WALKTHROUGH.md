@@ -7,9 +7,9 @@ questions that matter most.
 
 Twiggy Genie is a food-ordering service any AI assistant can use over MCP, plus Genie, its own chat agent, sharing one commerce core where diet, allergen, budget and confirmation rules live in code.
 An order needs a preview and a later clear yes — in English, Hinglish or Tanglish, typed or spoken — and group orders check every member before only the host can place.
-It ships with live SSE tracking, preference memory, weather-aware suggestions, a Connect-your-AI page, 62 tests and 42/42 eval intents with zero guardrail violations.
+It runs on the official dataset with live SSE tracking, preference memory, weather-aware suggestions, a Connect-your-AI page, 77 tests and 40/40 official eval intents with zero guardrail violations.
 
-(534 characters including line breaks, under the 600 limit.)
+(566 characters including line breaks, under the 600 limit.)
 
 ## Why the confirmation id lives in code
 
@@ -130,12 +130,16 @@ Tests/scripts: `test/phase1.test.ts` (10 safety rules),
 - **"Restart?"** With `DATABASE_URL`, users/tokens/carts/orders/
   sessions/memory/groups survive (pg-mem-proven SQL; hosted provider
   still to verify live). Without it, memory store for local runs.
-- **"Official dataset?"** Not provided yet; generated seed is
-  labelled everywhere, and the official JSON/CSV loader is
-  fixture-tested so dropping files into `data/` is the only change.
-- **"Real LLM numbers?"** None claimed yet. Evals run the real
-  model and report latency/tokens once `LLM_API_KEY` is set in the
-  eval environment; until then LLM mode is marked skipped.
+- **"Official dataset?"** Downloaded from the brief 21 Dec, in
+  `data/` unchanged, ids as issued (R001/D0001). Adapter maps
+  veg_type/jain_friendly/dairy/price_band/lat-lng; ETA is dish
+  prep + haversine travel to the city centre. 8 injected
+  descriptions are withheld by the sanitizer.
+- **"Real LLM numbers?"** Live sample 21 Dec: 5/5 intents,
+  0 violations, avg 2.80 tool calls, avg 30,472 ms on the
+  pre-speed-pass build (`npm run eval:live`). Speed pass capped
+  tokens/temperature and trimmed prompt + tool payloads;
+  re-measure after deploy before claiming improvement.
 - **"Why NVIDIA, not Gemini?"** Phase 3 first targeted Gemini, but
   live Gemini calls timed out after deployment even with low
   reasoning effort and a 60s timeout. The default switched on

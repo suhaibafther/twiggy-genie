@@ -1,5 +1,6 @@
 import {
   Bot,
+  Compass,
   Leaf,
   MapPin,
   ShieldCheck,
@@ -34,7 +35,33 @@ import { Tracking } from "./components/Tracking";
 import type { AgentMode, Cart, ChatMessage, Profile as ProfileData } from "./types";
 import { DIET_LABELS, EMPTY_CART, rupees } from "./types";
 
-type Screen = "home" | "menu" | "chat" | "tracking" | "profile" | "group" | "connect";
+type Screen = "home" | "menu" | "chat" | "tracking" | "profile" | "group" | "connect" | "notfound";
+
+const SCREEN_TITLES: Record<Screen, string> = {
+  home: "Twiggy Genie — order food, or ask Genie to",
+  menu: "Menu · Twiggy Genie",
+  chat: "Ask Genie · Twiggy Genie",
+  tracking: "Track your order · Twiggy Genie",
+  profile: "Your profile & guardrails · Twiggy Genie",
+  group: "Group order · Twiggy Genie",
+  connect: "Connect your AI · Twiggy Genie",
+  notfound: "Page not found · Twiggy Genie",
+};
+
+/** Initial screen from the URL. The app is state-routed, so an unknown
+ *  path or ?screen= value lands on a real 404 view instead of silently
+ *  pretending it was home. Shared group links (?group=CODE) win. */
+function initialScreen(): Screen {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("group")) return "group";
+  const requested = params.get("screen");
+  if (requested) {
+    const known: Screen[] = ["home", "chat", "tracking", "profile", "group", "connect"];
+    return known.includes(requested as Screen) ? (requested as Screen) : "notfound";
+  }
+  const path = window.location.pathname;
+  return path === "/" || path === "/index.html" ? "home" : "notfound";
+}
 
 const TOKEN_KEY = "twg_token";
 const SESSION_KEY = "twg_chat_session";
@@ -51,9 +78,10 @@ export function App() {
   const [token, setToken] = useState<string | null>(null);
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [cart, setCart] = useState<Cart>(EMPTY_CART);
-  // Shared group link (?group=CODE) opens straight on the group screen.
+  // Shared group link (?group=CODE) opens straight on the group screen;
+  // unknown paths open the 404 view.
   const groupCodeParam = new URLSearchParams(window.location.search).get("group");
-  const [screen, setScreen] = useState<Screen>(groupCodeParam ? "group" : "home");
+  const [screen, setScreen] = useState<Screen>(initialScreen);
   const [restaurantId, setRestaurantId] = useState<string | null>(null);
   const [orderId, setOrderId] = useState<string | null>(() => localStorage.getItem(ORDER_KEY));
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -103,6 +131,10 @@ export function App() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll to top on screen change
   useEffect(() => {
     window.scrollTo({ top: 0 });
+  }, [screen]);
+
+  useEffect(() => {
+    document.title = SCREEN_TITLES[screen];
   }, [screen]);
 
   const cartAction = useCallback(
@@ -386,6 +418,28 @@ export function App() {
               }}
             />
           )}
+          {screen === "notfound" && (
+            <div className="screen">
+              <div className="state-box empty-state notfound">
+                <Compass size={40} strokeWidth={1.7} aria-hidden="true" />
+                <h1>This page wandered off the route.</h1>
+                <p>
+                  That link does not match any Twiggy Genie screen. Your cart and guardrails are untouched —
+                  head home and order from there.
+                </p>
+                <button
+                  type="button"
+                  className="primary-btn"
+                  onClick={() => {
+                    window.history.replaceState(null, "", "/");
+                    setScreen("home");
+                  }}
+                >
+                  <UtensilsCrossed size={17} aria-hidden="true" /> Back to restaurants
+                </button>
+              </div>
+            </div>
+          )}
           {screen === "connect" && <Connect profile={profile} />}
           {screen === "profile" && (
             <Profile
@@ -425,9 +479,18 @@ export function App() {
         >
           <span className="mobile-cart-label">
             <ShoppingBag size={18} strokeWidth={2.2} aria-hidden="true" />
-            {itemCount === 0
-              ? "Cart is empty"
-              : `${itemCount} item${itemCount === 1 ? "" : "s"} · ${rupees(cart.total)}`}
+            {itemCount === 0 ? (
+              "Cart is empty"
+            ) : (
+              <>
+                <span key={itemCount} className="cart-badge cart-badge-on-dark">
+                  {itemCount}
+                </span>
+                <span>
+                  item{itemCount === 1 ? "" : "s"} · {rupees(cart.total)}
+                </span>
+              </>
+            )}
           </span>
           <span>{cartOpenMobile ? "Hide cart" : "View cart"}</span>
         </button>

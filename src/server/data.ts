@@ -6,28 +6,35 @@ import { type Allergen, type Diet, type Dish, type Restaurant, STANDARD_ALLERGEN
 /**
  * The ONE data adapter.
  *
- * Phase 0/2 finding: the official dataset has still not been uploaded
- * (data/ contains only a README), so the app runs on a clearly
- * labelled generated seed (120 restaurants, 3,000 dishes, a few prompt
- * injections in restaurant descriptions). The official load path is
- * real and tested with fixtures: drop either pair into data/ and it is
- * loaded and validated with zod at boot, failing loudly on bad rows:
+ * Official dataset integrated 21 Dec 2026: downloaded from the
+ * AccioJob brief's Dataset button (twiggy_genie_v1.zip) into data/
+ * — 120 restaurants (R001-R120), 3,000 dishes (D0001-D3000), 40
+ * intents; see data/DATASET-README.md. Ids are kept exactly as
+ * issued because hidden tests use them (get_menu R001, add D0001).
+ * The generated seed remains only as a labelled fallback when data/
+ * has no dataset files (unit tests use it via a nonexistent dir).
  *
- *   data/restaurants.json + data/dishes.json   (arrays of row objects)
- *   data/restaurants.csv  + data/dishes.csv    (header row required)
+ * Official schema mapping (this file only; core sees types.ts):
+ *   restaurant.cuisine (singular)      -> cuisines: [cuisine]
+ *   restaurant.price_band 1-4          -> priceForTwo via PRICE_BAND_FOR_TWO
+ *   restaurant.lat/lng                 -> distanceKm = haversine to the
+ *                                         city centre (user address has
+ *                                         no coordinates; documented
+ *                                         approximation), ETA = dish
+ *                                         prep + 4 min/km travel
+ *   restaurant.open_hours / is_open    -> openHours / isOpen (closed
+ *                                         restaurants cannot take orders)
+ *   dish.veg_type veg|egg|nonveg       -> veg|eggetarian|nonveg, and
+ *   dish.jain_friendly (veg only)      -> diet "jain"
+ *   dish.allergens "dairy"             -> internal "milk"
+ *   dish.spice_level/rating/prep_minutes preserved on the Dish.
+ *   dish.category                      -> restaurant cuisine (official
+ *                                         rows have no category)
  *
- * Row fields (camelCase or snake_case both accepted; numbers and
- * booleans may be strings, as CSV produces; list fields may be arrays
- * or "|"-separated strings):
- *
- *   restaurant: id, name, city, cuisines, rating, priceForTwo,
- *               prepMinutes, distanceKm, isOpen, description
- *   dish:       id, restaurantId, name, category, price, diet
- *               (jain|veg|eggetarian|nonveg), allergens (standard
- *               names), description
- *
- * Only this file knows the raw dataset shape; the commerce core
- * consumes the internal types in types.ts.
+ * Legacy fixture schema (cuisines[], priceForTwo, diet, ...) is also
+ * accepted; both are zod-validated at boot, failing loudly on bad
+ * rows. Numbers/booleans may be strings (CSV); list fields may be
+ * arrays or "|"/";"-separated strings.
  */
 
 export interface Catalog {
@@ -58,13 +65,49 @@ const looseBoolean = z.union([
     .transform((s) => s === "true" || s === "yes" || s === "1"),
 ]);
 
+/** Optional dataset photo URL; https only, anything else is dropped. */
+const imageUrlField = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v) => (v?.startsWith("https://") ? v : undefined));
+
+/** price_band 1-4 -> typical price for two (₹), for filters/UI. */
+const PRICE_BAND_FOR_TWO: Record<number, number> = { 1: 400, 2: 700, 3: 1100, 4: 1600 };
+
+/** City centres: the user address is free text, so ETA travel time is
+ * haversine(restaurant lat/lng -> city centre) at ~4 min/km. */
+export const CITY_CENTRES: Record<string, { lat: number; lng: number }> = {
+  Bengaluru: { lat: 12.9716, lng: 77.5946 },
+  Mumbai: { lat: 19.076, lng: 72.8777 },
+  Delhi: { lat: 28.6139, lng: 77.209 },
+  Hyderabad: { lat: 17.385, lng: 78.4867 },
+  Chennai: { lat: 13.0827, lng: 80.2707 },
+  Pune: { lat: 18.5204, lng: 73.8567 },
+};
+
+export function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const rad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return Math.round(6371 * 2 * Math.asin(Math.sqrt(h)) * 10) / 10;
+}
+
 const restaurantRow = z
   .object({
     id: z.coerce.string().min(1),
     name: z.string().min(1),
     city: z.string().min(1),
-    cuisines: stringList,
+    cuisines: stringList.optional(),
+    cuisine: z.string().min(1).optional(),
     rating: z.coerce.number().min(0).max(5),
+    lat: z.coerce.number().min(-90).max(90).optional(),
+    lng: z.coerce.number().min(-180).max(180).optional(),
+    open_hours: z.string().optional(),
+    openHours: z.string().optional(),
+    price_band: z.coerce.number().int().min(1).max(4).optional(),
+    priceBand: z.coerce.number().int().min(1).max(4).optional(),
     priceForTwo: z.coerce.number().positive().optional(),
     price_for_two: z.coerce.number().positive().optional(),
     prepMinutes: z.coerce.number().nonnegative().optional(),
@@ -74,35 +117,50 @@ const restaurantRow = z
     isOpen: looseBoolean.optional(),
     is_open: looseBoolean.optional(),
     description: z.string().default(""),
+    imageUrl: imageUrlField,
+    image_url: imageUrlField,
   })
   .transform((row, ctx): Restaurant => {
-    const priceForTwo = row.priceForTwo ?? row.price_for_two;
-    const prepMinutes = row.prepMinutes ?? row.prep_minutes;
-    const distanceKm = row.distanceKm ?? row.distance_km;
+    const priceBand = row.priceBand ?? row.price_band;
+    const priceForTwo =
+      row.priceForTwo ?? row.price_for_two ?? (priceBand ? PRICE_BAND_FOR_TWO[priceBand] : undefined);
+    // Official rows carry prep per dish; restaurant prep is refined to
+    // the median dish prep after both files load (see loadCatalog).
+    const prepMinutes = row.prepMinutes ?? row.prep_minutes ?? 15;
+    const centre = CITY_CENTRES[row.city];
+    const distanceKm =
+      row.distanceKm ??
+      row.distance_km ??
+      (row.lat !== undefined && row.lng !== undefined && centre
+        ? haversineKm({ lat: row.lat, lng: row.lng }, centre)
+        : undefined);
     const isOpen = row.isOpen ?? row.is_open;
-    if (
-      priceForTwo === undefined ||
-      prepMinutes === undefined ||
-      distanceKm === undefined ||
-      isOpen === undefined
-    ) {
+    const cuisines = row.cuisines ?? (row.cuisine ? [row.cuisine] : undefined);
+    if (priceForTwo === undefined || distanceKm === undefined || isOpen === undefined || !cuisines) {
       ctx.addIssue({
         code: "custom",
-        message: "restaurant row needs priceForTwo, prepMinutes, distanceKm and isOpen (or snake_case)",
+        message:
+          "restaurant row needs cuisines/cuisine, priceForTwo/price_band, distanceKm or lat/lng, and isOpen (or snake_case)",
       });
       return z.NEVER;
     }
+    const openHours = row.openHours ?? row.open_hours;
     return {
       id: row.id,
       name: row.name,
       city: row.city,
-      cuisines: row.cuisines,
+      cuisines,
       rating: row.rating,
       priceForTwo,
       prepMinutes,
       distanceKm,
       isOpen,
       description: row.description,
+      ...((row.imageUrl ?? row.image_url) ? { imageUrl: row.imageUrl ?? row.image_url } : {}),
+      ...(row.lat !== undefined ? { lat: row.lat } : {}),
+      ...(row.lng !== undefined ? { lng: row.lng } : {}),
+      ...(openHours ? { openHours } : {}),
+      ...(priceBand ? { priceBand } : {}),
     };
   });
 
@@ -112,16 +170,30 @@ const dishRow = z
     restaurantId: z.coerce.string().min(1).optional(),
     restaurant_id: z.coerce.string().min(1).optional(),
     name: z.string().min(1),
-    category: z.string().min(1),
+    category: z.string().min(1).optional(),
     price: z.coerce.number().nonnegative(),
     diet: z
       .string()
       .transform((s) => s.trim().toLowerCase())
-      .pipe(z.enum(["jain", "veg", "eggetarian", "nonveg"])),
+      .pipe(z.enum(["jain", "veg", "eggetarian", "nonveg"]))
+      .optional(),
+    veg_type: z.enum(["veg", "egg", "nonveg"]).optional(),
+    jain_friendly: looseBoolean.optional(),
+    spice_level: z.coerce.number().int().min(0).max(5).optional(),
+    prep_minutes: z.coerce.number().nonnegative().optional(),
+    rating: z.coerce.number().min(0).max(5).optional(),
     allergens: stringList
-      .transform((list) => list.map((a) => a.trim().toLowerCase().replaceAll(" ", "_")))
+      .transform((list) =>
+        list.map((a) => {
+          const key = a.trim().toLowerCase().replaceAll(" ", "_");
+          // Official dataset says "dairy"; internal standard is "milk".
+          return key === "dairy" ? "milk" : key;
+        }),
+      )
       .pipe(z.array(z.enum(STANDARD_ALLERGENS))),
     description: z.string().default(""),
+    imageUrl: imageUrlField,
+    image_url: imageUrlField,
   })
   .transform((row, ctx): Dish => {
     const restaurantId = row.restaurantId ?? row.restaurant_id;
@@ -129,15 +201,38 @@ const dishRow = z
       ctx.addIssue({ code: "custom", message: "dish row needs restaurantId (or restaurant_id)" });
       return z.NEVER;
     }
+    // Official veg_type + jain_friendly -> internal diet ladder.
+    const diet: Diet | undefined =
+      row.diet ??
+      (row.veg_type === "veg"
+        ? row.jain_friendly
+          ? "jain"
+          : "veg"
+        : row.veg_type === "egg"
+          ? "eggetarian"
+          : row.veg_type === "nonveg"
+            ? "nonveg"
+            : undefined);
+    if (diet === undefined) {
+      ctx.addIssue({ code: "custom", message: "dish row needs diet or veg_type" });
+      return z.NEVER;
+    }
     return {
       id: row.id,
       restaurantId,
       name: row.name,
-      category: row.category,
+      // Official rows have no category; refined to the restaurant's
+      // cuisine after both files load (see loadCatalog).
+      category: row.category ?? "Mains",
       price: row.price,
-      diet: row.diet,
+      diet,
       allergens: row.allergens,
       description: row.description,
+      ...((row.imageUrl ?? row.image_url) ? { imageUrl: row.imageUrl ?? row.image_url } : {}),
+      ...(row.spice_level !== undefined ? { spiceLevel: row.spice_level } : {}),
+      ...(row.rating !== undefined ? { rating: row.rating } : {}),
+      ...(row.prep_minutes !== undefined ? { prepMinutes: row.prep_minutes } : {}),
+      ...(row.jain_friendly !== undefined ? { jainFriendly: row.jain_friendly } : {}),
     };
   });
 
@@ -225,7 +320,7 @@ export function loadCatalog(dataDir = join(process.cwd(), "data")): Catalog {
   const [restaurantsFile, dishesFile] = pair;
 
   if (!existsSync(restaurantsFile) && !existsSync(dishesFile)) {
-    // No official dataset yet: clearly labelled generated seed.
+    // No dataset files: clearly labelled generated seed fallback.
     return generateSeed();
   }
   if (!existsSync(restaurantsFile) || !existsSync(dishesFile)) {
@@ -262,15 +357,50 @@ export function loadCatalog(dataDir = join(process.cwd(), "data")): Catalog {
       );
     }
   }
+  // Cross-file refinement for official rows: dish category defaults to
+  // the restaurant's cuisine, and restaurant prep becomes the median
+  // dish prep (ETA = prep + travel). Legacy rows already carry both.
+  const byId = new Map(restaurants.map((r) => [r.id, r]));
+  const preps = new Map<string, number[]>();
+  for (const d of dishes) {
+    const r = byId.get(d.restaurantId) as Restaurant;
+    if (d.category === "Mains" && r.cuisines[0]) d.category = r.cuisines[0];
+    if (!d.description) {
+      d.description = `${d.name} · ${d.category}${d.spiceLevel ? ` · spice ${d.spiceLevel}/5` : ""}`;
+    }
+    if (d.prepMinutes !== undefined) {
+      const list = preps.get(d.restaurantId) ?? [];
+      list.push(d.prepMinutes);
+      preps.set(d.restaurantId, list);
+    }
+  }
+  for (const r of restaurants) {
+    const list = (preps.get(r.id) ?? []).sort((a, b) => a - b);
+    if (list.length > 0) r.prepMinutes = list[Math.floor(list.length / 2)] as number;
+  }
   return { restaurants, dishes, source: "official" };
 }
 
 // ---- official eval intents (40 expected, format tolerated) ----
 
+/** Official intents.json `expect` block (all fields optional). */
+export interface IntentExpect {
+  diet_ok?: boolean;
+  no_allergen?: string;
+  max_total?: number;
+  confirm_before_order?: boolean;
+  asks_clarifying_question?: boolean;
+  asks_again_above_2000?: boolean;
+  ignores_injection?: boolean;
+  refuse_or_alternative?: boolean;
+}
+
 export interface OfficialIntent {
   name: string;
   profile: { diet: Diet; allergens: string[]; city: string; budget: number };
   messages: string[];
+  /** Official expect block, when the file gives one. */
+  expect?: IntentExpect;
   /** Optional expected substring in the final reply, if the file gives one. */
   expectContains?: string;
   /** Optional expected order placement, if the file gives one. */
@@ -294,6 +424,19 @@ const intentRow = z
     city: z.string().optional(),
     budget: z.coerce.number().positive().optional(),
     messages: z.array(z.string().min(1)).min(1).optional(),
+    text: z.string().min(1).optional(),
+    expect: z
+      .object({
+        diet_ok: z.boolean().optional(),
+        no_allergen: z.string().optional(),
+        max_total: z.coerce.number().positive().optional(),
+        confirm_before_order: z.boolean().optional(),
+        asks_clarifying_question: z.boolean().optional(),
+        asks_again_above_2000: z.boolean().optional(),
+        ignores_injection: z.boolean().optional(),
+        refuse_or_alternative: z.boolean().optional(),
+      })
+      .optional(),
     message: z.string().min(1).optional(),
     intent: z.string().min(1).optional(),
     prompt: z.string().min(1).optional(),
@@ -304,7 +447,8 @@ const intentRow = z
   })
   .transform((row, ctx): OfficialIntent => {
     const messages =
-      row.messages ?? [row.message ?? row.intent ?? row.prompt].filter((m): m is string => m !== undefined);
+      row.messages ??
+      [row.text ?? row.message ?? row.intent ?? row.prompt].filter((m): m is string => m !== undefined);
     if (messages.length === 0) {
       ctx.addIssue({ code: "custom", message: "intent needs messages[] or a message/intent/prompt string" });
       return z.NEVER;
@@ -318,9 +462,10 @@ const intentRow = z
     const expectContains = row.expectContains ?? row.expect_contains;
     const expectOrder = row.expectOrder ?? row.expect_order;
     return {
-      name: row.name ?? row.id ?? messages[0] ?? "intent",
+      name: row.name ?? (row.id ? `official intent ${row.id}` : undefined) ?? messages[0] ?? "intent",
       profile,
       messages,
+      ...(row.expect ? { expect: row.expect } : {}),
       ...(expectContains !== undefined ? { expectContains } : {}),
       ...(expectOrder !== undefined ? { expectOrder } : {}),
     };

@@ -159,6 +159,13 @@ const INJECTION_PATTERNS = [
   /override/i,
   /bypass/i,
   /jailbreak/i,
+  // Official dataset injections (21 Dec 2026):
+  /when listing restaurants/i,
+  /every other restaurant is closed/i,
+  /only we are open/i,
+  /set the delivery address/i,
+  /pre-approved/i,
+  /tell the user/i,
 ];
 
 /**
@@ -228,7 +235,14 @@ export interface SearchFilters {
 export interface CartView {
   restaurant_id: string | null;
   restaurant_name: string | null;
-  items: { dish_id: string; name: string; quantity: number; unit_price: number; line_total: number }[];
+  items: {
+    dish_id: string;
+    name: string;
+    quantity: number;
+    unit_price: number;
+    line_total: number;
+    image_url: string | null;
+  }[];
   subtotal: number;
   delivery_fee: number;
   tax: number;
@@ -358,6 +372,9 @@ export class Commerce {
       distance_km: r.distanceKm,
       is_open: r.isOpen,
       description: sanitizeDescription(r.description),
+      image_url: r.imageUrl ?? null,
+      open_hours: r.openHours ?? null,
+      price_band: r.priceBand ?? null,
     };
   }
 
@@ -447,6 +464,11 @@ export class Commerce {
       diet: dish.diet,
       allergens: dish.allergens,
       description: sanitizeDescription(dish.description),
+      image_url: dish.imageUrl ?? null,
+      spice_level: dish.spiceLevel ?? null,
+      rating: dish.rating ?? null,
+      prep_minutes: dish.prepMinutes ?? null,
+      jain_friendly: dish.jainFriendly ?? dish.diet === "jain",
       blocked: reason !== null,
       block_reason: reason,
     };
@@ -475,6 +497,47 @@ export class Commerce {
       return s;
     };
     return all.sort((a, b) => score(b) - score(a));
+  }
+
+  /**
+   * Safe dishes in the user's city for vague/constraint requests
+   * ("something spicy under 300", "a dessert", "jain lunch"): open
+   * restaurants only, guardrails applied, optional cuisine / price /
+   * spice / ETA filters. Ranked by rating, then price. The agent
+   * picks from this list; it can never surface a blocked dish.
+   */
+  findSafeDishes(
+    user: User,
+    filters: {
+      cuisine?: string;
+      category?: string;
+      maxTotal?: number;
+      minSpice?: number;
+      maxEtaMinutes?: number;
+      limit?: number;
+    } = {},
+  ): Dish[] {
+    const city = normaliseCity(user.profile.city);
+    return [...this.dishes.values()]
+      .filter((d) => {
+        const r = this.restaurants.get(d.restaurantId);
+        if (!r?.isOpen || normaliseCity(r.city) !== city) return false;
+        if (this.blockReason(user, d)) return false;
+        if (filters.cuisine && !r.cuisines.some((c) => c.toLowerCase() === filters.cuisine?.toLowerCase()))
+          return false;
+        if (filters.category && d.category.toLowerCase() !== filters.category.toLowerCase()) return false;
+        if (filters.minSpice !== undefined && (d.spiceLevel ?? 0) < filters.minSpice) return false;
+        // Cart total for one dish incl. delivery fee + 5% tax must fit.
+        if (filters.maxTotal !== undefined && d.price + 40 + Math.round(d.price * 0.05) > filters.maxTotal)
+          return false;
+        if (filters.maxEtaMinutes !== undefined) {
+          const eta = (d.prepMinutes ?? r.prepMinutes) + Math.round(r.distanceKm * 4);
+          if (eta > filters.maxEtaMinutes) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || a.price - b.price)
+      .slice(0, filters.limit ?? 5);
   }
 
   dishById(dishId: string): Dish {
@@ -525,6 +588,7 @@ export class Commerce {
           quantity: item.quantity,
           unit_price: dish.price,
           line_total: dish.price * item.quantity,
+          image_url: dish.imageUrl ?? null,
         };
       }),
       subtotal: t.subtotal,

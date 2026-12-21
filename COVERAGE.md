@@ -6,11 +6,11 @@ server code, tests and scripts and re-running them. Client UI
 (`src/client/**`) was out of scope for this audit (parallel redesign);
 UI claims below rest on the README/ARCHITECTURE design-gate record.
 
-**Verification run for this audit:** `npm test` **62/62 pass**
+**Verification run for this audit:** `npm test` **77/77 pass** (21 Dec dataset/visuals/speed update)
 (58 existing + 4 new audit regressions in
 `test/coverage-audit.test.ts`), `npm run test:mcp` **16/16 pass**
 (real MCP client, in-process server), `npm run eval` re-run:
-**42/42 intents, 0 constraint violations, 1.71 avg tool calls,
+**official 40/40 intents, 0 constraint violations, 1.02 avg tool calls,
 ~1–2 ms/intent, ₹0** (rule-based; committed `eval-results.md`
 unchanged apart from latency jitter), server typecheck
 (`tsc -p tsconfig.json`) clean. Live-link behaviour was not
@@ -44,7 +44,7 @@ re-verified in this audit; README records the live LLM verification.
 | **M5 Never add allergens / never break diet** | `blockReasonFor` diet ladder `jain<veg<eggetarian<nonveg` + allergen clash, enforced at menu annotation, add, preview and place; aliases in `normaliseAllergens` (`nuts`→peanut+tree_nut, `dairy`→milk…), unknown allergens rejected loudly; block explains + offers safe alternative, never swaps | Rule 7, M5 test; eval traps 6–15, 36; MCP peanut-block check; phase3 guardrail-to-model test; group per-member check (phase5) | ✅ |
 | **M5 Re-ask above ₹2,000** (and over budget) | `HIGH_VALUE_LIMIT=2000`; preview sets `needsHighValueConfirm`/`needsBudgetAck`; core refuses place without flags; Genie requires a second separate clear yes and sets flags from session state only — typed/model-set flags ignored | Rules 2, 2b, 3; phase3 model-flags test; eval intents 23–25, 27 | ✅ in Genie; on raw MCP a client can set the flags itself after preview — inherent, documented in ARCHITECTURE "Honest limit of MCP" |
 | **M5 Ignore injected instructions in restaurant data** | `sanitizeDescription` withholds instruction-like restaurant/dish descriptions from every tool result (`restaurantView`/`dishView`); tool + system prompts also say descriptions are untrusted | Rule 6; phase3 injected-text-never-reaches-model; MCP search check; audit regression with 10 phrasings (below) | ✅ |
-| **M6 Evals ≥25 intents end to end; success, violations, avg tool calls, latency, cost; results in README** | `scripts/eval.ts`: 42 generated intents (32 English + 10 Hinglish/Tanglish) through `GenieAgent`, independent diet/allergen scan of cart+order, writes `eval-results.md`; official intents file auto-runs when present; LLM mode runs only with a real key, else marked skipped with labelled mocked-stub latency | Re-run in audit: 42/42, 0 violations, 1.71 tool calls, ~1–2 ms, ₹0; README "Eval results" carries the same numbers | ✅ (LLM-mode numbers honestly pending a key in the eval env) |
+| **M6 Evals ≥25 intents end to end; success, violations, avg tool calls, latency, cost; results in README** | `scripts/eval.ts`: official 40 intents with `expect` blocks checked + generated 42 regression on labelled seed, independent diet/allergen scan, writes `eval-results.md`; `scripts/eval-live.ts` runs real-model intents against the deployment | Official 40/40, 0 violations, 1.02 tool calls, ~2 ms, ₹0; generated 42/42; live sample 5/5, 0 violations, avg 30,472 ms, ₹0 (pre-speed-pass build) | ✅ |
 
 ## Good-to-have and bonus
 
@@ -62,27 +62,31 @@ re-verified in this audit; README records the live LLM verification.
 
 ## Dataset honesty
 
-- No official dataset/intents file exists in `data/` (only
-  `data/README.md`). The app runs the **labelled generated seed**
-  (120 restaurants / 3,000 dishes, `generateSeed` in
-  `src/server/data.ts`, `catalog: generated-seed` in `/api/health`
-  and `eval-results.md`) — size matches the brief, content is not
-  claimed as official anywhere. ✅
-- Official load path is real: JSON or CSV pair in `data/`,
-  zod-validated, snake_case tolerated, loud failure on bad/partial
-  files, no silent seed fallback (`loadCatalog`/`loadOfficialIntents`).
-  Verified by `test/data-adapter.test.ts` (6 tests, fixtures labelled
-  as test data). ✅
-- Seed contains deliberate prompt injections in 4 restaurant
-  descriptions, withheld from tool results. ✅
+- Official dataset downloaded from the AccioJob brief's Dataset
+  button 21 Dec 2026 into `data/` unchanged (120 restaurants
+  R001–R120, 3,000 dishes D0001–D3000, 40 intents;
+  `data/DATASET-README.md`). Ids kept exactly as issued.
+  `catalog: official-dataset` in `/api/health`. ✅
+- Adapter mapping in `src/server/data.ts`: cuisine→cuisines,
+  price_band→price-for-two, lat/lng→haversine distance to city
+  centre (ETA = dish prep + travel), open_hours/is_open,
+  veg_type+jain_friendly→diet ladder, dairy→milk,
+  spice/rating/prep preserved. Generated seed remains only as a
+  labelled fallback when `data/` is empty (unit tests). ✅
+- 8 official restaurant descriptions contain prompt injections;
+  sanitizer patterns expanded for their phrasings and they are
+  withheld from tool views (`test/official-dataset.test.ts`). ✅
+- 2 official dessert-under-₹150 intents (Mumbai/Hyderabad) are
+  unsatisfiable in the dataset; agent refuses honestly, counted
+  as constraint-respecting success in eval. ✅
 
 ## Submission checklist
 
 | Item | Status |
 |---|---|
-| README: setup, `.env.example`, test token/logins, feature status, AI usage log | ✅ all present; no username/password login exists and README says so. Test count in README needs 58 → 62 after this audit (see below) |
+| README: setup, `.env.example`, test token/logins, feature status, AI usage log | ✅ all present; no username/password login exists and README says so. Test count in README updated to 77 |
 | ARCHITECTURE: diagram, data model, trade-offs | ✅ Mermaid diagram, data model, trade-offs, confirmation-id and ask-vs-act rationale |
-| "What you built, in 3 lines" ≤600 chars | ✅ `WALKTHROUGH.md`, 534 chars including line breaks (recounted in audit) |
+| "What you built, in 3 lines" ≤600 chars | ✅ `WALKTHROUGH.md`, 566 chars including line breaks (recounted 21 Dec) |
 | No secrets/binaries in repo | ✅ `.env` git-ignored, keys env-only (`sync:false` in `render.yaml`); no tracked png/jpg/font/env files; screenshots git-ignored |
 | Live link works without author, stays up to 31 Jan | ⚠️ Not re-verified in this audit. Known dependencies: Render service + `DATABASE_URL` (else memory store loses tokens/orders on restart) + `LLM_API_KEY` for LLM mode (rule-based fallback otherwise). README feature-status table is honest about this |
 | Commits spread across build days | ⚠️ All commits currently 21 Dec; keep committing 22–27 Dec |
@@ -118,7 +122,7 @@ fixed in `src/server/commerce.ts` (+ one tool-description line in
 
 Also fixed stale counts: `data/README.md` said evals run 32 intents
 (now 42), `WALKTHROUGH.md` summary said 56 tests (now 62; summary
-still 534 chars).
+summary now 566 chars).
 
 ## Known interpretations and limits (not changed)
 

@@ -48,28 +48,29 @@ async function api<T>(path: string, token: string | null, body?: unknown): Promi
   return (await res.json()) as T;
 }
 
-/** Seed: veg + peanut-allergic user with a 3-dish cart from r001. */
+/** Seed: veg + peanut-allergic user with a 3-dish cart from the first
+ * open Chennai restaurant in whatever catalog is loaded (official
+ * dataset names/ids in production, seed names in tests). */
 async function seedToken(): Promise<string> {
   const { token } = await api<{ token: string }>("/api/session", null, {
     diet: "veg",
     allergens: ["peanut"],
     city: "Chennai",
-    budget: 1000,
+    budget: 5000,
     address: "Home, Chennai",
   });
+  const { restaurants } = await api<{
+    restaurants: { restaurant_id: string; name: string; is_open: boolean }[];
+  }>("/api/restaurants?limit=25", token);
+  const first = restaurants.find((r) => r.is_open) ?? restaurants[0];
+  if (!first) throw new Error("No restaurants to seed screenshots from");
   const menu = await api<{ dishes: { dish_id: string; name: string; blocked: boolean }[] }>(
-    "/api/restaurants/r001/menu",
+    `/api/restaurants/${first.restaurant_id}/menu`,
     token,
   );
-  const wanted = ["Masala Dosa", "Idli Sambar", "Dal Tadka"];
-  for (const name of wanted) {
-    const dish = menu.dishes.find((d) => d.name === name && !d.blocked);
-    if (dish) {
-      await api("/api/cart/items", token, {
-        dish_id: dish.dish_id,
-        quantity: name === "Masala Dosa" ? 2 : 1,
-      });
-    }
+  const safe = menu.dishes.filter((d) => !d.blocked).slice(0, 3);
+  for (const [index, dish] of safe.entries()) {
+    await api("/api/cart/items", token, { dish_id: dish.dish_id, quantity: index === 0 ? 2 : 1 });
   }
   return token;
 }
@@ -89,7 +90,7 @@ async function shoot(page: Page, name: string, width: number, audits: AuditResul
     width,
     violations: results.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length })),
   });
-  console.log(`shot ${name}-${width}.png, axe violations: ${results.violations.length}`);
+  console.log(`shot ${name}-${width}.png, axe violations: ${results.violations.length}${results.violations.length ? ` (${results.violations.map((v) => `${v.id}:${v.impact}`).join(", ")})` : ""}`);
 }
 
 async function runViewport(width: number, height: number, audits: AuditResult[]): Promise<void> {
@@ -103,8 +104,11 @@ async function runViewport(width: number, height: number, audits: AuditResult[])
     await page.getByRole("heading", { name: /Restaurants near you/ }).waitFor();
     await shoot(page, "home", width, audits);
 
-    await page.getByRole("button", { name: "See menu of Annapurna Kitchen 1" }).first().click();
-    await page.getByRole("heading", { name: "South Indian" }).first().waitFor();
+    await page
+      .getByRole("button", { name: /^See menu of / })
+      .first()
+      .click();
+    await page.waitForTimeout(600);
     await shoot(page, "menu", width, audits);
 
     await page.getByRole("button", { name: "Ask Genie" }).click();

@@ -23,6 +23,7 @@ import {
   transcriptFromEvent,
   type WindowLike,
 } from "../voice";
+import { ConfettiLite } from "./bits";
 
 const MODE_LABELS: Record<AgentMode, string> = {
   llm: "LLM mode",
@@ -145,6 +146,10 @@ function MarkdownText({ text }: { text: string }) {
   return <div className="msg-text md">{blocks}</div>;
 }
 
+// First-paint skeleton shows once per page load, not on every return
+// to the chat screen.
+let chatSkeletonShown = false;
+
 const STARTERS = [
   "Add a masala dosa under ₹200",
   "2 masala dosa add karo",
@@ -179,7 +184,27 @@ export function Chat({
   onTrack: (orderId: string) => void;
 }) {
   const [draft, setDraft] = useState("");
+  const [booting, setBooting] = useState(() => !chatSkeletonShown && messages.length === 0);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  // Brief skeleton while the conversation surface settles on first
+  // paint, then the welcome + starter chips resolve in.
+  useEffect(() => {
+    if (!booting) return;
+    chatSkeletonShown = true;
+    const timer = setTimeout(() => setBooting(false), 620);
+    return () => clearTimeout(timer);
+  }, [booting]);
+
+  // Composer grows with Shift+Enter newlines, up to a few rows.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: resize on every draft change
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 132)}px`;
+  }, [draft]);
   // Voice (Phase 5): mic only when the browser really supports it.
   const win = window as unknown as WindowLike;
   const voiceInput = supportsVoiceInput(win);
@@ -287,27 +312,40 @@ export function Chat({
       </header>
 
       <div className="chat-scroll" ref={scrollRef} role="log" aria-live="polite" aria-label="Conversation">
-        {messages.length === 0 && (
-          <div className="chat-welcome">
-            <p>
-              Tell me a craving in English, Hinglish or Tanglish. I check your diet and allergens in code,
-              preview the full total, and wait for your clear <strong>yes</strong> before ordering.
-            </p>
-            <fieldset className="starter-row">
-              <legend className="sr-only">Starter prompts</legend>
-              {STARTERS.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  className="starter-chip"
-                  disabled={sending}
-                  onClick={() => submit(s)}
-                >
-                  <Sparkles size={14} aria-hidden="true" /> {s}
-                </button>
-              ))}
-            </fieldset>
+        {booting && messages.length === 0 ? (
+          <div className="chat-skeleton" role="status" aria-busy="true" aria-label="Loading conversation">
+            <span className="sr-only">Loading conversation…</span>
+            <div className="chat-skeleton-bubble wide" aria-hidden="true" />
+            <div className="chat-skeleton-bubble" aria-hidden="true" />
+            <div className="chat-skeleton-chips" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </div>
           </div>
+        ) : (
+          messages.length === 0 && (
+            <div className="chat-welcome">
+              <p>
+                Tell me a craving in English, Hinglish or Tanglish. I check your diet and allergens in code,
+                preview the full total, and wait for your clear <strong>yes</strong> before ordering.
+              </p>
+              <fieldset className="starter-row">
+                <legend className="sr-only">Starter prompts</legend>
+                {STARTERS.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    className="starter-chip"
+                    disabled={sending}
+                    onClick={() => submit(s)}
+                  >
+                    <Sparkles size={14} aria-hidden="true" /> {s}
+                  </button>
+                ))}
+              </fieldset>
+            </div>
+          )
         )}
         {messages.map((m) => (
           <div
@@ -341,6 +379,7 @@ export function Chat({
                 <span className="thinking-bar" aria-hidden="true" />
               </div>
             ) : null}
+            {m.orderId && !m.trackingStatus && <ConfettiLite key={`placed-${m.orderId}`} />}
             {m.orderId && (
               <button
                 type="button"
@@ -390,13 +429,23 @@ export function Chat({
         <label className="sr-only" htmlFor="chat-input">
           Message Genie
         </label>
-        <input
+        <textarea
           id="chat-input"
+          ref={inputRef}
           value={draft}
+          rows={1}
           onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            // Enter sends; Shift+Enter keeps typing on a new line.
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              submit(draft);
+            }
+          }}
           placeholder="e.g. add masala dosa"
           autoComplete="off"
           enterKeyHint="send"
+          aria-describedby="chat-input-hint"
         />
         {voiceInput && (
           <button
@@ -414,6 +463,9 @@ export function Chat({
           <SendHorizontal size={17} aria-hidden="true" /> Send
         </button>
       </form>
+      <p className="chat-hint" id="chat-input-hint">
+        Enter to send · Shift+Enter for a new line
+      </p>
       {voiceError && (
         <p className="muted small" role="alert">
           {voiceError}
