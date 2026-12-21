@@ -1,0 +1,32 @@
+[
+  {
+    "allergens": ["mustard"],
+    "category": "South Indian",
+    "description": "Fixture dish.",
+    "diet": "veg",
+    "id": "fix-d1",
+    "name": "Fixture Masala Dosa",
+    "price": 120,
+    "restaurant_id": "fix-r1"
+  },
+  {
+    "allergens": "peanut|milk",
+    "category": "Desserts",
+    "description": "Fixture dish with pipe-separated allergens.",
+    "diet": "VEG",
+    "id": "fix-d2",
+    "name": "Fixture Peanut Sundae",
+    "price": "180",
+    "restaurantId": "fix-r1"
+  },
+  {
+    "allergens": [],
+    "category": "Biryani",
+    "description": "Fixture dish at a closed restaurant.",
+    "diet": "nonveg",
+    "id": "fix-d3",
+    "name": "Fixture Chicken Biryani",
+    "price": 320,
+    "restaurantId": "fix-r2"
+  }
+]

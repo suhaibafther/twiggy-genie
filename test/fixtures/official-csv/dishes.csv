@@ -1,0 +1,4 @@
+id,restaurant_id,name,category,price,diet,allergens,description
+fix-d1,fix-r1,Fixture Masala Dosa,South Indian,120,veg,mustard,Fixture dish
+fix-d2,fix-r1,Fixture Peanut Sundae,Desserts,180,veg,peanut|milk,"Fixture dish, quoted"
+fix-d3,fix-r2,Fixture Chicken Biryani,Biryani,320,nonveg,,Fixture dish at a closed restaurant

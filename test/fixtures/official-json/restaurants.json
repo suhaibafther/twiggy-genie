@@ -1,0 +1,26 @@
+[
+  {
+    "city": "Chennai",
+    "cuisines": ["South Indian"],
+    "description": "Fixture restaurant, not official data.",
+    "distance_km": 2.5,
+    "id": "fix-r1",
+    "is_open": true,
+    "name": "Fixture Dosa House",
+    "prep_minutes": 15,
+    "price_for_two": 400,
+    "rating": 4.5
+  },
+  {
+    "city": "Chennai",
+    "cuisines": "North Indian|Biryani",
+    "description": "Closed fixture restaurant.",
+    "distanceKm": 3,
+    "id": "fix-r2",
+    "isOpen": false,
+    "name": "Fixture Closed Cafe",
+    "prepMinutes": 20,
+    "priceForTwo": 600,
+    "rating": "4.1"
+  }
+]

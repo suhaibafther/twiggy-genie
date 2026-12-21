@@ -97,12 +97,12 @@ function bool(args: Record<string, unknown>, key: string): boolean | undefined {
 }
 
 /** Run one tool for one user. Never throws; errors come back as data. */
-export function runTool(
+export async function runTool(
   commerce: Commerce,
   user: User,
   name: string,
   args: Record<string, unknown>,
-): ToolResult {
+): Promise<ToolResult> {
   try {
     switch (name) {
       case "search_restaurants":
@@ -127,16 +127,16 @@ export function runTool(
       case "add_to_cart":
         return {
           ok: true,
-          result: commerce.addToCart(user, str(args, "dish_id") ?? "", num(args, "quantity") ?? 1),
+          result: await commerce.addToCart(user, str(args, "dish_id") ?? "", num(args, "quantity") ?? 1),
         };
       case "view_cart":
-        return { ok: true, result: commerce.viewCart(user) };
+        return { ok: true, result: await commerce.viewCart(user) };
       case "preview_order":
-        return { ok: true, result: commerce.previewOrder(user) };
+        return { ok: true, result: await commerce.previewOrder(user) };
       case "place_order":
         return {
           ok: true,
-          result: commerce.placeOrder(user, str(args, "confirmation_id") ?? "", {
+          result: await commerce.placeOrder(user, str(args, "confirmation_id") ?? "", {
             ...(bool(args, "confirm_high_value") !== undefined
               ? { confirmHighValue: bool(args, "confirm_high_value") }
               : {}),
@@ -146,9 +146,9 @@ export function runTool(
           }),
         };
       case "track_order":
-        return { ok: true, result: commerce.trackOrder(user, str(args, "order_id") ?? "") };
+        return { ok: true, result: await commerce.trackOrder(user, str(args, "order_id") ?? "") };
       case "cancel_order":
-        return { ok: true, result: commerce.cancelOrder(user, str(args, "order_id") ?? "") };
+        return { ok: true, result: await commerce.cancelOrder(user, str(args, "order_id") ?? "") };
       default:
         return { ok: false, error: `Unknown tool: ${name}`, code: "unknown_tool" };
     }

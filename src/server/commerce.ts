@@ -2,6 +2,13 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Catalog } from "./data.js";
 import type { Store } from "./store.js";
 import {
+  BUCKET_KEYWORDS,
+  type TimeBucket,
+  timeBucket,
+  WEATHER_KEYWORDS,
+  type Weather,
+} from "./suggestions.js";
+import {
   type Allergen,
   type Cart,
   CommerceError,
@@ -9,6 +16,7 @@ import {
   DIET_RANK,
   type Diet,
   type Dish,
+  type GroupOrder,
   ORDER_FLOW,
   type Order,
   type Restaurant,
@@ -22,7 +30,9 @@ import {
  *
  * REST, MCP and Genie chat are adapters over this class. Guardrails
  * (diet, allergens, budget, confirmation ids) are enforced here so no
- * prompt, model or client can talk its way around them.
+ * prompt, model or client can talk its way around them. Methods that
+ * touch the Store are async (Postgres is async); catalogue reads stay
+ * synchronous because the catalog is loaded in memory at boot.
  */
 
 export const HIGH_VALUE_LIMIT = 2000;
@@ -130,6 +140,23 @@ export interface CartView {
 }
 
 export class Commerce {
+  /**
+   * Live order-status subscribers (Phase 5 SSE tracking). The core
+   * emits after every status change it persists; adapters filter to
+   * the owning user before anything reaches a browser.
+   */
+  private orderListeners = new Set<(order: Order) => void>();
+
+  /** Subscribe to order status changes. Returns an unsubscribe fn. */
+  onOrderUpdate(listener: (order: Order) => void): () => void {
+    this.orderListeners.add(listener);
+    return () => this.orderListeners.delete(listener);
+  }
+
+  private emitOrderUpdate(order: Order): void {
+    for (const listener of this.orderListeners) listener(order);
+  }
+
   private restaurants = new Map<string, Restaurant>();
   private dishes = new Map<string, Dish>();
   private dishesByRestaurant = new Map<string, Dish[]>();
@@ -138,7 +165,7 @@ export class Commerce {
 
   constructor(
     catalog: Catalog,
-    private store: Store,
+    readonly store: Store,
     options: { orderStepMs?: number } = {},
   ) {
     this.catalogSource = catalog.source;
@@ -154,16 +181,17 @@ export class Commerce {
 
   // ---------- users ----------
 
-  createUser(input: {
+  async createUser(input: {
     diet: Diet;
     allergens: string[];
     city: string;
     budget: number;
     name?: string;
     address?: string;
-  }): { user: User; token: string } {
+  }): Promise<{ user: User; token: string }> {
     const profile: UserProfile = {
       name: input.name ?? "Guest",
+      // Eval-token users get a default address; no address is asked for.
       address: input.address ?? `Home, ${input.city}`,
       diet: input.diet,
       allergens: normaliseAllergens(input.allergens),
@@ -172,13 +200,45 @@ export class Commerce {
     };
     const user: User = { id: `u_${randomUUID().slice(0, 8)}`, profile };
     const token = `twg_${randomUUID().replaceAll("-", "")}`;
-    this.store.saveUser(user, token);
+    await this.store.saveUser(user, token);
     return { user, token };
   }
 
-  userForToken(token: string | undefined): User {
+  /**
+   * Update the same user's profile (web UI). The token does not change,
+   * so cart, orders and chat session survive a profile edit. Guardrails
+   * re-check at menu/add/preview/place time, so tightening a profile
+   * never silently edits an existing cart.
+   */
+  async updateProfile(
+    user: User,
+    token: string,
+    input: { diet: Diet; allergens: string[]; city: string; budget: number; name?: string; address?: string },
+  ): Promise<User> {
+    const updated: User = {
+      id: user.id,
+      profile: {
+        name: input.name?.trim() || user.profile.name,
+        address: input.address?.trim() || `Home, ${input.city}`,
+        diet: input.diet,
+        allergens: normaliseAllergens(input.allergens),
+        city: input.city,
+        budget: input.budget,
+      },
+    };
+    await this.store.saveUser(updated, token);
+    return updated;
+  }
+
+  /** This user's orders, newest first (web UI tracking list). */
+  async listOrders(user: User): Promise<Order[]> {
+    const orders = await this.store.ordersForUser(user.id);
+    return orders.sort((a, b) => b.placedAt.localeCompare(a.placedAt));
+  }
+
+  async userForToken(token: string | undefined): Promise<User> {
     if (!token) throw new CommerceError("unauthorized", "Missing bearer token.");
-    const user = this.store.userByToken(token);
+    const user = await this.store.userByToken(token);
     if (!user) throw new CommerceError("unauthorized", "Invalid bearer token.");
     return user;
   }
@@ -238,16 +298,46 @@ export class Commerce {
     return results.slice(0, filters.limit ?? 10).map((r) => this.restaurantView(r));
   }
 
-  /** Why a dish is blocked for this user, or null if it is safe. */
-  blockReason(user: User, dish: Dish): string | null {
-    if (DIET_RANK[dish.diet] > DIET_RANK[user.profile.diet]) {
-      return `${dish.name} is not suitable for a ${user.profile.diet} diet.`;
+  /** Why a dish is blocked for a diet/allergen profile, or null if safe. */
+  blockReasonFor(profile: { diet: Diet; allergens: Allergen[] }, dish: Dish): string | null {
+    if (DIET_RANK[dish.diet] > DIET_RANK[profile.diet]) {
+      return `${dish.name} is not suitable for a ${profile.diet} diet.`;
     }
-    const clash = dish.allergens.filter((a) => user.profile.allergens.includes(a));
+    const clash = dish.allergens.filter((a) => profile.allergens.includes(a));
     if (clash.length > 0) {
       return `${dish.name} contains ${clash.join(", ")}, which you are allergic to.`;
     }
     return null;
+  }
+
+  /** Why a dish is blocked for this user, or null if it is safe. */
+  blockReason(user: User, dish: Dish): string | null {
+    return this.blockReasonFor(user.profile, dish);
+  }
+
+  /**
+   * Dish search across open restaurants in the user's city (group
+   * order + suggestions UI). Blocked flags are for this user; group
+   * adds re-check every member in code regardless.
+   */
+  searchDishes(user: User, query: string, limit = 20) {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return [...this.dishes.values()]
+      .filter((d) => d.name.toLowerCase().includes(q))
+      .filter((d) => {
+        const r = this.restaurants.get(d.restaurantId);
+        return r?.isOpen && r.city === user.profile.city;
+      })
+      .sort(
+        (a, b) =>
+          Number(b.name.toLowerCase() === q) - Number(a.name.toLowerCase() === q) || a.price - b.price,
+      )
+      .slice(0, limit)
+      .map((d) => ({
+        ...this.dishView(user, d),
+        restaurant_name: this.restaurantById(d.restaurantId).name,
+      }));
   }
 
   private dishView(user: User, dish: Dish) {
@@ -325,8 +415,8 @@ export class Commerce {
     return { subtotal, deliveryFee, tax, total: subtotal + deliveryFee + tax };
   }
 
-  viewCart(user: User): CartView {
-    const cart = this.store.getCart(user.id);
+  async viewCart(user: User): Promise<CartView> {
+    const cart = await this.store.getCart(user.id);
     const t = this.totals(cart);
     return {
       restaurant_id: cart.restaurantId,
@@ -348,7 +438,7 @@ export class Commerce {
     };
   }
 
-  addToCart(user: User, dishId: string, quantity = 1): CartView {
+  async addToCart(user: User, dishId: string, quantity = 1): Promise<CartView> {
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
       throw new CommerceError("bad_quantity", "Quantity must be a whole number between 1 and 20.");
     }
@@ -370,7 +460,7 @@ export class Commerce {
         `${restaurant.name} is closed right now, so it cannot take orders.`,
       );
     }
-    const cart = this.store.getCart(user.id);
+    const cart = await this.store.getCart(user.id);
     if (cart.restaurantId && cart.restaurantId !== dish.restaurantId && cart.items.length > 0) {
       throw new CommerceError(
         "different_restaurant",
@@ -381,12 +471,12 @@ export class Commerce {
     const existing = cart.items.find((i) => i.dishId === dishId);
     if (existing) existing.quantity += quantity;
     else cart.items.push({ dishId, quantity });
-    this.store.saveCart(cart);
+    await this.store.saveCart(cart);
     return this.viewCart(user);
   }
 
-  setQuantity(user: User, dishId: string, quantity: number): CartView {
-    const cart = this.store.getCart(user.id);
+  async setQuantity(user: User, dishId: string, quantity: number): Promise<CartView> {
+    const cart = await this.store.getCart(user.id);
     const item = cart.items.find((i) => i.dishId === dishId);
     if (!item) throw new CommerceError("not_in_cart", "That dish is not in your cart.");
     if (quantity <= 0) {
@@ -395,13 +485,413 @@ export class Commerce {
       item.quantity = quantity;
     }
     if (cart.items.length === 0) cart.restaurantId = null;
-    this.store.saveCart(cart);
+    await this.store.saveCart(cart);
     return this.viewCart(user);
   }
 
-  clearCart(user: User): CartView {
-    this.store.saveCart({ userId: user.id, restaurantId: null, items: [] });
+  async clearCart(user: User): Promise<CartView> {
+    await this.store.saveCart({ userId: user.id, restaurantId: null, items: [] });
     return this.viewCart(user);
+  }
+
+  // ---------- time/weather suggestions (Phase 5) ----------
+
+  /**
+   * Suggestions for a time bucket (and weather when known). Filtering
+   * is guardrails only — open, in-city, diet/allergen-safe, dish price
+   * within budget. Time/weather keywords only rank the safe dishes.
+   */
+  suggestions(user: User, input: { hour: number; weather: Weather | null }) {
+    const bucket: TimeBucket = timeBucket(input.hour);
+    const keywords = [
+      ...BUCKET_KEYWORDS[bucket],
+      ...(input.weather ? WEATHER_KEYWORDS[input.weather.condition] : []),
+    ];
+    const scored = [...this.dishes.values()]
+      .filter((d) => {
+        const r = this.restaurants.get(d.restaurantId);
+        return (
+          r?.isOpen &&
+          r.city === user.profile.city &&
+          d.price <= user.profile.budget &&
+          this.blockReason(user, d) === null
+        );
+      })
+      .map((d) => {
+        const haystack = `${d.name} ${d.category}`.toLowerCase();
+        const score = keywords.filter((k) => haystack.includes(k)).length;
+        const rating = this.restaurants.get(d.restaurantId)?.rating ?? 0;
+        return { dish: d, score, rating };
+      })
+      .sort((a, b) => b.score - a.score || b.rating - a.rating || a.dish.price - b.dish.price);
+    const seen = new Set<string>();
+    const dishes = [];
+    for (const { dish } of scored) {
+      if (seen.has(dish.name)) continue;
+      seen.add(dish.name);
+      dishes.push({
+        ...this.dishView(user, dish),
+        restaurant_name: this.restaurantById(dish.restaurantId).name,
+      });
+      if (dishes.length >= 6) break;
+    }
+    return {
+      bucket,
+      weather: input.weather ? { label: input.weather.label, condition: input.weather.condition } : null,
+      dishes,
+    };
+  }
+
+  // ---------- preference memory (Phase 5) ----------
+
+  /**
+   * Favourites derived from past (non-cancelled) orders. Clearing
+   * memory only moves a timestamp: orders at/before it stop counting,
+   * the orders themselves stay, and new orders rebuild memory.
+   */
+  async preferenceMemory(user: User) {
+    const memory = await this.store.getMemory(user.id);
+    const clearedAt = memory?.clearedAt ?? null;
+    const orders = (await this.store.ordersForUser(user.id)).filter(
+      (o) => o.status !== "CANCELLED" && (!clearedAt || o.placedAt > clearedAt),
+    );
+    const dishes = new Map<
+      string,
+      { dish_id: string; name: string; times_ordered: number; quantity: number }
+    >();
+    const cuisines = new Map<string, number>();
+    for (const order of orders) {
+      const restaurant = this.restaurants.get(order.restaurantId);
+      for (const cuisine of restaurant?.cuisines ?? []) {
+        cuisines.set(cuisine, (cuisines.get(cuisine) ?? 0) + 1);
+      }
+      for (const line of order.lines) {
+        const entry = dishes.get(line.dishId) ?? {
+          dish_id: line.dishId,
+          name: line.name,
+          times_ordered: 0,
+          quantity: 0,
+        };
+        entry.times_ordered += 1;
+        entry.quantity += line.quantity;
+        dishes.set(line.dishId, entry);
+      }
+    }
+    return {
+      favourite_dishes: [...dishes.values()]
+        .sort((a, b) => b.quantity - a.quantity || b.times_ordered - a.times_ordered)
+        .slice(0, 5),
+      favourite_cuisines: [...cuisines.entries()]
+        .map(([cuisine, times_ordered]) => ({ cuisine, times_ordered }))
+        .sort((a, b) => b.times_ordered - a.times_ordered)
+        .slice(0, 5),
+      orders_considered: orders.length,
+      cleared_at: clearedAt,
+    };
+  }
+
+  /** Clear memory without deleting orders (see PreferenceMemory). */
+  async clearPreferenceMemory(user: User) {
+    await this.store.saveMemory({ userId: user.id, clearedAt: new Date().toISOString() });
+    return this.preferenceMemory(user);
+  }
+
+  /**
+   * "My usual": add the top favourite dish. Guardrails are re-checked
+   * against the CURRENT profile by addToCart — a favourite that has
+   * become unsafe (new allergy/diet) is blocked with the reason, never
+   * added and never silently swapped for a different dish. If only the
+   * original restaurant is closed, the same dish name from an open
+   * restaurant is used and the reply says so.
+   */
+  async addUsual(user: User): Promise<{ cart: CartView; dishName: string; restaurantName: string }> {
+    const memory = await this.preferenceMemory(user);
+    const favourite = memory.favourite_dishes[0];
+    if (!favourite) {
+      throw new CommerceError(
+        "no_memory",
+        "I don't have a usual for you yet — it is learned from your past orders. Order something first, then ask for your usual.",
+      );
+    }
+    try {
+      const cart = await this.addToCart(user, favourite.dish_id, 1);
+      const dish = this.dishById(favourite.dish_id);
+      return { cart, dishName: dish.name, restaurantName: this.restaurantById(dish.restaurantId).name };
+    } catch (err) {
+      if (err instanceof CommerceError && err.code === "guardrail_block") {
+        throw new CommerceError(
+          "guardrail_block",
+          `Your usual ${favourite.name} is no longer safe for your current profile. ${err.message}`,
+        );
+      }
+      if (err instanceof CommerceError && err.code === "restaurant_closed") {
+        const sameDish = this.findDishes(user, favourite.name).find(
+          (d) => d.name === favourite.name && this.restaurantById(d.restaurantId).isOpen,
+        );
+        if (sameDish) {
+          const cart = await this.addToCart(user, sameDish.id, 1);
+          return {
+            cart,
+            dishName: sameDish.name,
+            restaurantName: this.restaurantById(sameDish.restaurantId).name,
+          };
+        }
+      }
+      throw err;
+    }
+  }
+
+  // ---------- group orders (Phase 5) ----------
+
+  async createGroup(host: User): Promise<GroupOrder> {
+    // Short, unambiguous share code (no 0/O/1/I) for the link.
+    const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    let code = "";
+    for (let i = 0; i < 6; i++) code += alphabet[Math.floor(Math.random() * alphabet.length)];
+    const group: GroupOrder = {
+      id: `grp_${randomUUID().slice(0, 8)}`,
+      code,
+      hostUserId: host.id,
+      members: [
+        {
+          id: `mem_${randomUUID().slice(0, 8)}`,
+          name: host.profile.name,
+          diet: host.profile.diet,
+          allergens: host.profile.allergens,
+          isHost: true,
+        },
+      ],
+      restaurantId: null,
+      items: [],
+      status: "open",
+      orderId: null,
+      createdAt: new Date().toISOString(),
+    };
+    await this.store.saveGroup(group);
+    return group;
+  }
+
+  async groupByCode(code: string): Promise<GroupOrder> {
+    const group = await this.store.groupByCode(code.trim().toUpperCase());
+    if (!group) throw new CommerceError("not_found", `No group order with code ${code}.`);
+    return group;
+  }
+
+  /** Public view of a group: members, shared cart, totals. */
+  groupView(group: GroupOrder, caller?: User | null) {
+    const cart: Cart = {
+      userId: group.hostUserId,
+      restaurantId: group.restaurantId,
+      items: group.items.map((i) => ({ dishId: i.dishId, quantity: i.quantity })),
+    };
+    const t = this.totals(cart);
+    return {
+      code: group.code,
+      you_are_host: caller ? caller.id === group.hostUserId : false,
+      status: group.status,
+      order_id: group.orderId,
+      restaurant_id: group.restaurantId,
+      restaurant_name: group.restaurantId ? (this.restaurants.get(group.restaurantId)?.name ?? null) : null,
+      members: group.members.map((m) => ({
+        id: m.id,
+        name: m.name,
+        diet: m.diet,
+        allergens: m.allergens,
+        is_host: m.isHost,
+      })),
+      items: group.items.map((item) => {
+        const dish = this.dishById(item.dishId);
+        const addedBy = group.members.find((m) => m.id === item.addedBy);
+        return {
+          dish_id: dish.id,
+          name: dish.name,
+          quantity: item.quantity,
+          unit_price: dish.price,
+          line_total: dish.price * item.quantity,
+          added_by: addedBy?.name ?? "someone",
+        };
+      }),
+      subtotal: t.subtotal,
+      delivery_fee: t.deliveryFee,
+      tax: t.tax,
+      total: t.total,
+    };
+  }
+
+  async joinGroup(
+    code: string,
+    input: { name: string; diet: Diet; allergens: string[] },
+  ): Promise<{ group: GroupOrder; memberId: string }> {
+    const group = await this.groupByCode(code);
+    if (group.status !== "open") {
+      throw new CommerceError(
+        "group_locked",
+        group.status === "placed"
+          ? "This group order has already been placed."
+          : "The host is previewing this group order right now, so joining is paused. Ask them to reopen it.",
+      );
+    }
+    const name = input.name.trim();
+    if (!name) throw new CommerceError("bad_request", "Tell the group your name to join.");
+    const member = {
+      id: `mem_${randomUUID().slice(0, 8)}`,
+      name,
+      diet: input.diet,
+      allergens: normaliseAllergens(input.allergens),
+      isHost: false,
+    };
+    group.members.push(member);
+    await this.store.saveGroup(group);
+    return { group, memberId: member.id };
+  }
+
+  /** The member acting, verified: host by account, guest by member id. */
+  private groupActor(group: GroupOrder, host: User | null, memberId: string | null) {
+    if (host && host.id === group.hostUserId) {
+      return group.members.find((m) => m.isHost) as GroupOrder["members"][number];
+    }
+    const member = memberId ? group.members.find((m) => m.id === memberId) : undefined;
+    if (!member) {
+      throw new CommerceError("unauthorized", "Join this group order first, then add dishes.");
+    }
+    return member;
+  }
+
+  /** First member whose diet/allergens block this dish, with the reason. */
+  private groupBlock(group: GroupOrder, dish: Dish): string | null {
+    for (const member of group.members) {
+      const reason = this.blockReasonFor(member, dish);
+      if (reason) return `Blocked for ${member.name}: ${reason} Nothing was added.`;
+    }
+    return null;
+  }
+
+  async addGroupItem(
+    code: string,
+    actor: { host: User | null; memberId: string | null },
+    dishId: string,
+    quantity = 1,
+  ) {
+    const group = await this.groupByCode(code);
+    const member = this.groupActor(group, actor.host, actor.memberId);
+    if (group.status !== "open") {
+      throw new CommerceError("group_locked", "This group order is not open for changes right now.");
+    }
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
+      throw new CommerceError("bad_quantity", "Quantity must be a whole number between 1 and 20.");
+    }
+    const dish = this.dishById(dishId);
+    // Checked against EACH member, host included, whoever is adding.
+    const blocked = this.groupBlock(group, dish);
+    if (blocked) throw new CommerceError("guardrail_block", blocked);
+    const restaurant = this.restaurantById(dish.restaurantId);
+    if (!restaurant.isOpen) {
+      throw new CommerceError("restaurant_closed", `${restaurant.name} is closed right now.`);
+    }
+    if (group.restaurantId && group.restaurantId !== dish.restaurantId && group.items.length > 0) {
+      throw new CommerceError(
+        "different_restaurant",
+        `This group cart is from ${this.restaurants.get(group.restaurantId)?.name}. Clear it before ordering from ${restaurant.name}.`,
+      );
+    }
+    group.restaurantId = dish.restaurantId;
+    const existing = group.items.find((i) => i.dishId === dishId);
+    if (existing) existing.quantity += quantity;
+    else group.items.push({ dishId, quantity, addedBy: member.id });
+    await this.store.saveGroup(group);
+    return this.groupView(group);
+  }
+
+  async setGroupQuantity(
+    code: string,
+    actor: { host: User | null; memberId: string | null },
+    dishId: string,
+    quantity: number,
+  ) {
+    const group = await this.groupByCode(code);
+    this.groupActor(group, actor.host, actor.memberId);
+    if (group.status !== "open") {
+      throw new CommerceError("group_locked", "This group order is not open for changes right now.");
+    }
+    const item = group.items.find((i) => i.dishId === dishId);
+    if (!item) throw new CommerceError("not_in_cart", "That dish is not in the group cart.");
+    if (quantity <= 0) group.items = group.items.filter((i) => i.dishId !== dishId);
+    else item.quantity = quantity;
+    if (group.items.length === 0) group.restaurantId = null;
+    await this.store.saveGroup(group);
+    return this.groupView(group);
+  }
+
+  private requireHost(group: GroupOrder, user: User): void {
+    if (user.id !== group.hostUserId) {
+      throw new CommerceError(
+        "forbidden",
+        "Only the host of this group order can preview, confirm and place it.",
+      );
+    }
+  }
+
+  /**
+   * Host-only preview: re-check every member, lock the group so the
+   * cart cannot change under the preview, load the items into the
+   * host's cart and mint a normal confirmation id. (This replaces the
+   * host's personal cart; the UI says so before previewing.)
+   */
+  async previewGroup(host: User, code: string) {
+    const group = await this.groupByCode(code);
+    this.requireHost(group, host);
+    if (group.status === "placed") {
+      throw new CommerceError("group_locked", "This group order has already been placed.");
+    }
+    if (group.items.length === 0 || !group.restaurantId) {
+      throw new CommerceError("empty_cart", "The group cart is empty. Add a dish before previewing.");
+    }
+    for (const item of group.items) {
+      const blocked = this.groupBlock(group, this.dishById(item.dishId));
+      if (blocked) throw new CommerceError("guardrail_block", blocked);
+    }
+    await this.store.saveCart({
+      userId: host.id,
+      restaurantId: group.restaurantId,
+      items: group.items.map((i) => ({ dishId: i.dishId, quantity: i.quantity })),
+    });
+    const preview = await this.previewOrder(host);
+    group.status = "locked";
+    await this.store.saveGroup(group);
+    return { preview, group: this.groupView(group) };
+  }
+
+  /** Host reopens a locked group to allow changes (preview is void). */
+  async reopenGroup(host: User, code: string) {
+    const group = await this.groupByCode(code);
+    this.requireHost(group, host);
+    if (group.status === "locked") {
+      group.status = "open";
+      await this.store.saveGroup(group);
+    }
+    return this.groupView(group);
+  }
+
+  /** Host-only place, through the same confirmation-id rules as solo. */
+  async placeGroup(
+    host: User,
+    code: string,
+    confirmationId: string,
+    options: { confirmHighValue?: boolean; acknowledgeBudget?: boolean } = {},
+  ) {
+    const group = await this.groupByCode(code);
+    this.requireHost(group, host);
+    if (group.status !== "locked") {
+      throw new CommerceError(
+        "group_locked",
+        "Preview the group order first; only a locked, previewed group can be placed.",
+      );
+    }
+    const order = await this.placeOrder(host, confirmationId, options);
+    group.status = "placed";
+    group.orderId = order.id;
+    await this.store.saveGroup(group);
+    return { order, group: this.groupView(group) };
   }
 
   // ---------- preview and place ----------
@@ -414,8 +904,8 @@ export class Commerce {
     return createHash("sha256").update(stable).digest("hex");
   }
 
-  previewOrder(user: User) {
-    const cart = this.store.getCart(user.id);
+  async previewOrder(user: User) {
+    const cart = await this.store.getCart(user.id);
     if (cart.items.length === 0 || !cart.restaurantId) {
       throw new CommerceError("empty_cart", "Your cart is empty. Add a dish before previewing an order.");
     }
@@ -431,7 +921,7 @@ export class Commerce {
       const reason = this.blockReason(user, this.dishById(item.dishId));
       if (reason) throw new CommerceError("guardrail_block", reason);
     }
-    const view = this.viewCart(user);
+    const view = await this.viewCart(user);
     const confirmation: Confirmation = {
       id: `cfm_${randomUUID().slice(0, 12)}`,
       userId: user.id,
@@ -442,7 +932,7 @@ export class Commerce {
       expiresAt: Date.now() + CONFIRMATION_TTL_MS,
       used: false,
     };
-    this.store.saveConfirmation(confirmation);
+    await this.store.saveConfirmation(confirmation);
     return {
       confirmation_id: confirmation.id,
       expires_in_seconds: Math.round(CONFIRMATION_TTL_MS / 1000),
@@ -460,12 +950,12 @@ export class Commerce {
     };
   }
 
-  placeOrder(
+  async placeOrder(
     user: User,
     confirmationId: string,
     options: { confirmHighValue?: boolean; acknowledgeBudget?: boolean } = {},
-  ): Order {
-    const confirmation = this.store.confirmationById(confirmationId);
+  ): Promise<Order> {
+    const confirmation = await this.store.confirmationById(confirmationId);
     if (!confirmation) {
       throw new CommerceError(
         "bad_confirmation",
@@ -487,7 +977,7 @@ export class Commerce {
         "That confirmation id has expired. Preview the order again.",
       );
     }
-    const cart = this.store.getCart(user.id);
+    const cart = await this.store.getCart(user.id);
     if (this.cartHash(cart) !== confirmation.cartHash) {
       throw new CommerceError(
         "cart_changed",
@@ -518,7 +1008,7 @@ export class Commerce {
       if (reason) throw new CommerceError("guardrail_block", reason);
     }
 
-    const view = this.viewCart(user);
+    const view = await this.viewCart(user);
     const order: Order = {
       id: `ord_${randomUUID().slice(0, 8)}`,
       userId: user.id,
@@ -539,21 +1029,23 @@ export class Commerce {
       etaMinutes: this.etaMinutes(restaurant),
     };
     confirmation.used = true;
-    this.store.saveConfirmation(confirmation);
-    this.store.saveOrder(order);
-    this.store.saveCart({ userId: user.id, restaurantId: null, items: [] });
+    await this.store.saveConfirmation(confirmation);
+    await this.store.saveOrder(order);
+    await this.store.saveCart({ userId: user.id, restaurantId: null, items: [] });
+    this.emitOrderUpdate(order);
     this.startSimulator(order.id);
     return order;
   }
 
   /** Advance an order one step. Used by the simulator and by tests. */
-  advanceOrder(orderId: string): Order | undefined {
-    const order = this.store.orderById(orderId);
+  async advanceOrder(orderId: string): Promise<Order | undefined> {
+    const order = await this.store.orderById(orderId);
     if (!order || order.status === "CANCELLED" || order.status === "DELIVERED") return order;
     const next = ORDER_FLOW[ORDER_FLOW.indexOf(order.status) + 1];
     if (next) {
       order.status = next;
-      this.store.saveOrder(order);
+      await this.store.saveOrder(order);
+      this.emitOrderUpdate(order);
     }
     return order;
   }
@@ -561,24 +1053,31 @@ export class Commerce {
   private startSimulator(orderId: string): void {
     if (this.orderStepMs <= 0) return;
     const timer = setInterval(() => {
-      const order = this.advanceOrder(orderId);
-      if (!order || order.status === "DELIVERED" || order.status === "CANCELLED") {
-        clearInterval(timer);
-      }
+      this.advanceOrder(orderId)
+        .then((order) => {
+          if (!order || order.status === "DELIVERED" || order.status === "CANCELLED") {
+            clearInterval(timer);
+          }
+        })
+        .catch((err: unknown) => {
+          // Simulator is best-effort; a store hiccup must not crash the server.
+          console.error("Order simulator step failed:", err);
+          clearInterval(timer);
+        });
     }, this.orderStepMs);
     timer.unref();
   }
 
-  trackOrder(user: User, orderId: string): Order {
-    const order = this.store.orderById(orderId);
+  async trackOrder(user: User, orderId: string): Promise<Order> {
+    const order = await this.store.orderById(orderId);
     if (!order || order.userId !== user.id) {
       throw new CommerceError("not_found", `No order ${orderId} for this user.`);
     }
     return order;
   }
 
-  cancelOrder(user: User, orderId: string): Order {
-    const order = this.trackOrder(user, orderId);
+  async cancelOrder(user: User, orderId: string): Promise<Order> {
+    const order = await this.trackOrder(user, orderId);
     if (order.status !== "PLACED" && order.status !== "ACCEPTED") {
       throw new CommerceError(
         "cannot_cancel",
@@ -586,16 +1085,17 @@ export class Commerce {
       );
     }
     order.status = "CANCELLED";
-    this.store.saveOrder(order);
+    await this.store.saveOrder(order);
+    this.emitOrderUpdate(order);
     return order;
   }
 
   /** Test helper: force a confirmation to look expired. */
-  expireConfirmationForTest(confirmationId: string): void {
-    const c = this.store.confirmationById(confirmationId);
+  async expireConfirmationForTest(confirmationId: string): Promise<void> {
+    const c = await this.store.confirmationById(confirmationId);
     if (c) {
       c.expiresAt = Date.now() - 1000;
-      this.store.saveConfirmation(c);
+      await this.store.saveConfirmation(c);
     }
   }
 }

@@ -2,3 +2,7 @@ node_modules/
 dist/
 .env
 *.log
+
+# Screenshots are generated locally (npm run screenshots after
+# npm run build); binary files stay out of the repo.
+docs/screenshots/

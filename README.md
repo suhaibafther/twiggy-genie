@@ -16,15 +16,31 @@ REST, MCP and chat are adapters over it, so guardrails cannot diverge.
 
 ```bash
 npm install
-npm run build
-npm start            # http://localhost:3000
-npm test             # Phase 1 acceptance tests
+npm run build        # server (tsc) + React UI (Vite) into dist/
+npm start            # http://localhost:3000 — UI, REST and /mcp, one service
+npm test             # acceptance + data-adapter + persistence + HTTP tests
 npm run test:mcp     # real MCP client test (boots its own server)
-npm run eval         # 32 intents, writes eval-results.md
+npm run eval         # 42 intents (32 English + 10 Hinglish/Tanglish), writes eval-results.md
 npm run typecheck && npm run lint
+npm run screenshots  # design gate: 360/1440px screenshots + axe audit
 ```
 
-No secrets or API keys are needed for Phase 1. See `.env.example`.
+For UI development, run the API and Vite side by side (Vite proxies
+`/api` and `/mcp` to the API):
+
+```bash
+npm run dev          # terminal 1: API on :3000 (tsx watch)
+npm run dev:client   # terminal 2: Vite on :5173 with hot reload
+```
+
+No secrets or API keys are needed to run locally. With
+`DATABASE_URL` set to a hosted Postgres connection string, users,
+tokens, carts, orders and chat sessions survive restarts; without it
+an in-memory store is used. With `LLM_API_KEY` set (Gemini key from
+Google AI Studio, server-side only), Genie chat uses the LLM agent;
+without it the rule-based agent runs. Every chat response carries a
+`mode` (`llm` / `rule-based` / `fallback`) so the UI can show which
+brain answered. See `.env.example`.
 
 ## Get a test token (for MCP clients)
 
@@ -57,30 +73,140 @@ those flags yourself.
 |---|---|
 | 0. Dataset inspection | Done — no official dataset uploaded yet; generated seed (120 restaurants, 3,000 dishes, labelled) behind one adapter in `src/server/data.ts` |
 | 1. Commerce core, contract, safety rules | Done — tests, MCP client test and evals pass (below) |
-| 2. Official data + Postgres persistence | Not done — in-memory store behind a `Store` interface; tokens/orders do not survive restart yet |
-| 3. Gemini LLM agent | Not done — rule-based agent only; no LLM key used |
-| 4. Designed UI (React/Vite) | Not done — placeholder page only |
-| 5. Bonus (SSE tracking, memory, Hinglish, voice, group) | Not done |
+| 2. Official data + Postgres persistence | Done in code — official JSON/CSV loader with zod validation in `src/server/data.ts` (fixture-tested), Postgres `Store` selected by `DATABASE_URL`, restart test proves token/order/cart/session survive. Still missing outside the code: the official dataset itself (generated seed still in use, labelled) and a hosted Postgres account/`DATABASE_URL` for the live link |
+| 3. Gemini LLM agent | Code + mocked tests done — tool-calling agent behind the same session safety rules, `place_order` intercepted in code, per-session/per-IP rate caps, 429/timeout fallback to rule-based with visible mode. Real-model eval still pending: no API key has been configured yet, so no real-model numbers are claimed (see eval results) |
+| 4. Designed UI (React/Vite) | Done — home, menu, chat+cart, tracking and profile screens served by the same Express service; wireframes in [WIREFRAMES.md](WIREFRAMES.md), screenshot + axe design gate below |
+| 5. Bonus | All 7 shipped in prompt order, each with tests (below) |
+
+## Bonus features (Phase 5, all shipped)
+
+1. **Live tracking over SSE** — `GET /api/orders/:id/events` pushes
+   each simulator transition to the owner only; chat shows status
+   cards as they arrive and the tracking screen subscribes (polling
+   only as a fallback if the stream drops).
+2. **Preference memory** — favourite dishes/cuisines derived from
+   past orders, shown on the Profile screen and via chat ("what do I
+   usually order"). "My usual" adds the top dish after re-checking
+   current diet/allergens. Clearing forgets favourites without
+   deleting orders; new orders rebuild memory. Persisted via Store.
+3. **Hinglish + Tanglish** — "2 masala dosa add karo", "rendu dosa
+   add pannunga", "order confirm karo", "haan"/"aama" confirm,
+   "vendaam"/"nahi" refuse, "order eppadi irukku" tracks. Edit words
+   (lekin/aana) and questions (kitna/evlo) never confirm. 10 eval
+   intents cover this; LLM mode understands it too, but no real-model
+   result is claimed without a key.
+4. **Voice ordering** — Web Speech API mic in chat (en-IN), rendered
+   only when the browser supports it (Chrome/Edge; needs https or
+   localhost + mic permission), optional spoken replies. A spoken
+   message goes through the exact same submit/clear-yes path as
+   typing; text always works.
+5. **Group order** — host creates a share link (`?group=CODE`),
+   guests join with name + diet + allergens, every add is checked
+   against each member (blocks name whose constraint it is), only
+   the host previews/confirms/places, through the same
+   confirmation-id flow. Persisted via Store.
+6. **Time/weather suggestions** — breakfast/lunch/snacks/dinner
+   suggestions on Home and in chat ("suggest something"), filtered
+   by diet/allergens/budget. Weather from Open-Meteo (free, no key;
+   verified live from the server) only re-ranks safe dishes; if it
+   is unreachable the UI says time-only. Weather is never invented.
+7. **Connect your AI** — page explaining MCP, a button to mint a
+   test token for a chosen profile (`POST /api/eval/token`), a
+   copyable setup snippet (this origin + `/mcp`, bearer header) and
+   the exact 8 tool names.
+
+There is no username/password login: the web UI creates a guest
+session automatically, and MCP/eval access uses the test token
+above. Profile (diet/allergens/city/budget) is editable in the UI.
+
+## Web UI (Phase 4)
+
+Home (location + diet chip, search, removable cuisine/veg/price/
+rating filter chips, restaurant rows with original SVG plate art),
+menu (category jump bar, dish steppers, blocked dishes visible with
+the server's reason, veg/non-veg marks and allergen lists in words),
+Genie chat (streaming replies, expandable plain-English tool-call
+lines, LLM/rule-based/fallback mode badge, clarifying questions,
+preview and explicit-yes flow end to end), tracking (five statuses
+as a route, large ETA, polling), and a profile screen (city, diet,
+allergens, budget, address) whose guardrails apply everywhere.
+Desktop keeps a sticky cart beside the content; phones get a pinned
+cart bar, and chat becomes a full-height sheet with the cart bar
+below it. Chat is reachable from every screen.
+
+The signature element is a steel tiffin beside the cart: one tier
+per dish up to four, then "+N more", animating only a dish dropping
+in and the clasp closing on a confirmed order. Palette is exactly
+steel `#F4F7F6`, surface `#FFFFFF`, ink `#152321`, leaf `#0F6B4F`,
+beet `#B01E5A`, turmeric `#F2B705` (ink text only), chilli
+`#B3261E` (blocks/errors only); every text pair passes WCAG AA
+(computed ratios are documented at the top of
+`src/client/styles.css`, weakest pair 6.02:1). Type is Anek Latin /
+Tamil / Devanagari (Ek Type, SIL OFL 1.1), bundled by Vite at build
+time from the `@fontsource-variable/anek-*` npm packages (imported in
+`src/client/main.tsx`; licence in `public/fonts/OFL.txt`) — no binary
+font files in the repo and no hotlinking; ₹ renders in Anek (the
+Tamil/Devanagari subsets include U+20B9) and prices use tabular
+numbers. Motion is transform/opacity
+only (buttons ~130 ms, sheets ~300 ms) and honours
+`prefers-reduced-motion`.
+
+Design gate, 21 Dec 2026: `npm run screenshots` boots the built
+server, seeds a veg + peanut-allergic session and cart through the
+API, drives the real UI (home → menu → chat checkout preview →
+explicit yes → tracking → group order → Connect your AI) at 360 px
+and 1440 px, and runs axe-core on each screen: **0 violations on
+all 12 screen/width combinations** (Phase 4 gate was 8). Screenshots
+were inspected for overlap/clipping (a too-tall mobile header, a
+fieldset border, an overlapping Connect tool list and a
+non-focusable snippet were found and fixed, then re-shot).
+
+Screenshots are generated locally and deliberately not committed
+(binary files stay out of the repo): run `npm run screenshots` after
+`npm run build` and they are written to `docs/screenshots/`
+(home/menu/chat/tracking/group/connect at 360 px and 1440 px,
+git-ignored), alongside the axe audit output.
 
 ## Eval results
 
 See [eval-results.md](eval-results.md) for the full table from a real
-run: **32/32 intents passed, 0 constraint violations** (independently
-scanned), avg 1.56 tool calls/intent, ~1 ms/intent in-process, ₹0 cost
-(rule-based mode). Official 40 intents replace these in Phase 2.
+run: **rule-based mode 42/42 intents passed** (32 English + 10
+Hinglish/Tanglish), **0 constraint violations** (independently
+scanned), avg 1.71 tool calls/intent, ~1 ms/intent in-process,
+₹0 cost. **LLM mode is skipped/pending a real API key** —
+the eval script runs the same intents against the real model when
+`LLM_API_KEY` is set and reports real latency/tokens then; until
+then only a clearly labelled mocked-stub latency is shown. These are
+generated intents on the generated seed: no official intents file
+exists in `data/` yet. When one is added, `npm run eval` runs it
+instead and says so in the output.
 
 One failure found and fixed during Phase 1: the clarifying-question
 options were built with a `Map` from name→dish pairs, which keeps the
 *last* dish per name — so "add dosa" offered dishes from a closed
 restaurant at the end of the catalog. The test caught it; options now
-keep the first (best-ranked) dish per name.
+keep the first (best-ranked) dish per name. A Phase 5 example: the
+first Connect-page screenshot showed the 8-tool list overlapping at
+360 px and axe flagged the snippet as a non-focusable scroll region;
+the list became stacked rows and the snippet a read-only textarea,
+then the gate re-ran at 0 violations.
+
+Full test suite: **56 tests** (`npm test`), MCP client test
+**16/16**, typecheck (server + client), Biome lint, and build all
+pass. See [WALKTHROUGH.md](WALKTHROUGH.md) for the study map.
 
 ## AI usage log
 
 Built with AI assistance (Muse) following a written build prompt,
-phase by phase, with tests written for each safety rule. The author
-reviews and must be able to explain every file in the walkthrough.
-No LLM API key is used by the Phase 1 code at runtime.
+phase by phase (0–5, each bonus feature in prompt order with its own
+tests and commit), with tests written for each safety rule. The
+author reviews and must be able to explain every file in the
+walkthrough (see WALKTHROUGH.md).
+At runtime, Genie can call Gemini (`gemini-3.8-flash` via its
+OpenAI-compatible API) when the operator sets `LLM_API_KEY`; no key
+is in this repo, and none was configured during Phase 3 development,
+so LLM behaviour is so far proven only against a local stubbed
+endpoint in tests.
 
 ## Architecture
 

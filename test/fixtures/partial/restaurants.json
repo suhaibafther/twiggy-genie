@@ -1,0 +1,14 @@
+[
+  {
+    "city": "Chennai",
+    "cuisines": ["South Indian"],
+    "description": "No dishes file beside this one, on purpose.",
+    "distanceKm": 2.5,
+    "id": "fix-r1",
+    "isOpen": true,
+    "name": "Fixture Lonely House",
+    "prepMinutes": 15,
+    "priceForTwo": 400,
+    "rating": 4.5
+  }
+]

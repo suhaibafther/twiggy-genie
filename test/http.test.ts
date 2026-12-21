@@ -63,3 +63,70 @@ test("health and placeholder page respond", async () => {
   assert.equal(home.status, 200);
   assert.match(await home.text(), /Twiggy Genie/);
 });
+
+test("web session, profile update keeps token, cart quantity, orders list", async () => {
+  const created = (await (
+    await fetch(`${base}/api/session`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ diet: "veg", allergens: [], city: "Chennai", budget: 1000 }),
+    })
+  ).json()) as { token: string; profile: { diet: string } };
+  assert.equal(created.profile.diet, "veg");
+  const auth = { Authorization: `Bearer ${created.token}`, "Content-Type": "application/json" };
+
+  const updated = (await (
+    await fetch(`${base}/api/profile`, {
+      method: "PUT",
+      headers: auth,
+      body: JSON.stringify({
+        diet: "jain",
+        allergens: ["peanut"],
+        city: "Chennai",
+        budget: 600,
+        address: "12 Test Street, Chennai",
+      }),
+    })
+  ).json()) as { profile: { diet: string; allergens: string[]; address: string } };
+  assert.equal(updated.profile.diet, "jain");
+  assert.deepEqual(updated.profile.allergens, ["peanut"]);
+  assert.equal(updated.profile.address, "12 Test Street, Chennai");
+
+  // Same token still works after the profile edit.
+  const profile = (await (await fetch(`${base}/api/profile`, { headers: auth })).json()) as {
+    profile: { budget: number };
+  };
+  assert.equal(profile.profile.budget, 600);
+
+  const menu = (await (await fetch(`${base}/api/restaurants?limit=1`, { headers: auth })).json()) as {
+    restaurants: { restaurant_id: string }[];
+  };
+  const rid = menu.restaurants[0]?.restaurant_id as string;
+  const dishes = (await (await fetch(`${base}/api/restaurants/${rid}/menu`, { headers: auth })).json()) as {
+    dishes: { dish_id: string; blocked: boolean }[];
+  };
+  const safe = dishes.dishes.find((d) => !d.blocked) as { dish_id: string };
+  await fetch(`${base}/api/cart/items`, {
+    method: "POST",
+    headers: auth,
+    body: JSON.stringify({ dish_id: safe.dish_id, quantity: 1 }),
+  });
+  const cart = (await (
+    await fetch(`${base}/api/cart/quantity`, {
+      method: "POST",
+      headers: auth,
+      body: JSON.stringify({ dish_id: safe.dish_id, quantity: 3 }),
+    })
+  ).json()) as { items: { quantity: number }[]; total: number };
+  assert.equal(cart.items[0]?.quantity, 3);
+  assert.ok(cart.total > 0);
+
+  const orders = (await (await fetch(`${base}/api/orders`, { headers: auth })).json()) as {
+    orders: unknown[];
+  };
+  assert.deepEqual(orders.orders, []);
+
+  // Unknown API routes are not swallowed by the SPA fallback.
+  const missing = await fetch(`${base}/api/nope`, { headers: auth });
+  assert.equal(missing.status, 404);
+});

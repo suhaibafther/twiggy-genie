@@ -1,0 +1,284 @@
+import { useEffect, useState } from "react";
+import { getSuggestions, type RestaurantFilters, searchRestaurants } from "../api";
+import type { Profile, Restaurant, Suggestions } from "../types";
+import { rupees } from "../types";
+import { PlateArt, StarRating } from "./bits";
+
+const CUISINES = ["South Indian", "North Indian", "Biryani", "Chinese", "Italian", "Continental", "Seafood"];
+
+interface Chip {
+  key: keyof RestaurantFilters;
+  label: string;
+}
+
+function chipsFor(filters: RestaurantFilters): Chip[] {
+  const chips: Chip[] = [];
+  if (filters.cuisine) chips.push({ key: "cuisine", label: filters.cuisine });
+  if (filters.vegOnly) chips.push({ key: "vegOnly", label: "Veg options" });
+  if (filters.maxPriceForTwo)
+    chips.push({ key: "maxPriceForTwo", label: `Up to ${rupees(filters.maxPriceForTwo)} for two` });
+  if (filters.minRating) chips.push({ key: "minRating", label: `Rated ${filters.minRating}+` });
+  return chips;
+}
+
+export function Home({
+  token,
+  profile,
+  onOpenMenu,
+  onAskGenie,
+  onAddDish,
+}: {
+  token: string;
+  profile: Profile;
+  onOpenMenu: (restaurantId: string) => void;
+  onAskGenie: () => void;
+  onAddDish: (dishId: string) => void;
+}) {
+  const [suggestions, setSuggestions] = useState<Suggestions | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getSuggestions(token)
+      .then((s) => {
+        if (!cancelled) setSuggestions(s);
+      })
+      .catch(() => undefined); // Suggestions are a bonus; home works without them.
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+  const [filters, setFilters] = useState<RestaurantFilters>({});
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<Restaurant[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reloadKey/profile.city intentionally retrigger search
+  useEffect(() => {
+    let cancelled = false;
+    setResults(null);
+    setError(null);
+    const timer = setTimeout(() => {
+      searchRestaurants(token, { ...filters, query: query.trim() || undefined })
+        .then((r) => {
+          if (!cancelled) setResults(r);
+        })
+        .catch((err: unknown) => {
+          if (!cancelled) setError(err instanceof Error ? err.message : "Could not load restaurants.");
+        });
+    }, 200);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [token, filters, query, reloadKey, profile.city]);
+
+  const chips = chipsFor(filters);
+  const removeChip = (key: keyof RestaurantFilters) => setFilters((f) => ({ ...f, [key]: undefined }));
+
+  return (
+    <div className="screen">
+      <h1 className="hero-title">Order food in {profile.city}, or ask Genie to.</h1>
+      <p className="hero-sub">
+        Genie checks your {profile.diet} diet
+        {profile.allergens.length > 0 ? ` and ${profile.allergens.join(", ")} allergy` : ""} before anything
+        reaches your cart.
+      </p>
+
+      <form
+        className="search-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setReloadKey((k) => k + 1);
+        }}
+      >
+        <label className="sr-only" htmlFor="search">
+          Search restaurants or dishes
+        </label>
+        <input
+          id="search"
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search restaurants or dishes, e.g. dosa"
+          autoComplete="off"
+        />
+        <button type="submit" className="secondary-btn">
+          Search
+        </button>
+      </form>
+
+      <fieldset className="filter-controls">
+        <legend className="sr-only">Filters</legend>
+        <label>
+          Cuisine
+          <select
+            value={filters.cuisine ?? ""}
+            onChange={(e) => setFilters((f) => ({ ...f, cuisine: e.target.value || undefined }))}
+          >
+            <option value="">Any cuisine</option>
+            {CUISINES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Price for two
+          <select
+            value={filters.maxPriceForTwo ?? ""}
+            onChange={(e) =>
+              setFilters((f) => ({
+                ...f,
+                maxPriceForTwo: e.target.value ? Number(e.target.value) : undefined,
+              }))
+            }
+          >
+            <option value="">Any price</option>
+            <option value="500">Up to ₹500</option>
+            <option value="800">Up to ₹800</option>
+            <option value="1200">Up to ₹1,200</option>
+          </select>
+        </label>
+        <label>
+          Rating
+          <select
+            value={filters.minRating ?? ""}
+            onChange={(e) =>
+              setFilters((f) => ({ ...f, minRating: e.target.value ? Number(e.target.value) : undefined }))
+            }
+          >
+            <option value="">Any rating</option>
+            <option value="4">4.0 and up</option>
+            <option value="4.5">4.5 and up</option>
+          </select>
+        </label>
+        <label className="check-label">
+          <input
+            type="checkbox"
+            checked={filters.vegOnly ?? false}
+            onChange={(e) => setFilters((f) => ({ ...f, vegOnly: e.target.checked || undefined }))}
+          />
+          Veg options
+        </label>
+      </fieldset>
+
+      {chips.length > 0 && (
+        <ul className="chip-row" aria-label="Active filters">
+          {chips.map((chip) => (
+            <li key={chip.key}>
+              <button
+                type="button"
+                className="chip"
+                onClick={() => removeChip(chip.key)}
+                aria-label={`Remove filter ${chip.label}`}
+              >
+                {chip.label} <span aria-hidden="true">×</span>
+              </button>
+            </li>
+          ))}
+          <li>
+            <button type="button" className="text-btn" onClick={() => setFilters({})}>
+              Clear all
+            </button>
+          </li>
+        </ul>
+      )}
+
+      {suggestions && suggestions.dishes.length > 0 && (
+        <section aria-label="Suggestions for this time of day">
+          <h2 className="section-title">
+            For {suggestions.bucket}
+            {suggestions.weather ? ` · ${suggestions.weather.label} in ${profile.city}` : ""}
+          </h2>
+          <p className="muted small">
+            Filtered by your {profile.diet} diet
+            {profile.allergens.length > 0 ? `, ${profile.allergens.join(", ")} allergy` : ""} and budget.
+            {!suggestions.weather && " Weather is unavailable right now, so these are time-only."}
+          </p>
+          <ul className="suggestion-list">
+            {suggestions.dishes.map((dish) => (
+              <li key={dish.dish_id} className="suggestion-row">
+                <span className="cart-item-name">
+                  {dish.name}{" "}
+                  <span className="muted small">
+                    {dish.restaurant_name} · {rupees(dish.price)}
+                  </span>
+                </span>
+                <button type="button" className="secondary-btn" onClick={() => onAddDish(dish.dish_id)}>
+                  Add
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <h2 className="section-title">Restaurants near you</h2>
+      {error ? (
+        <div className="state-box" role="alert">
+          <p>{error}</p>
+          <button type="button" className="secondary-btn" onClick={() => setReloadKey((k) => k + 1)}>
+            Try again
+          </button>
+        </div>
+      ) : results === null ? (
+        <div role="status" aria-busy="true" aria-label="Loading restaurants">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="skeleton-row" />
+          ))}
+        </div>
+      ) : results.length === 0 ? (
+        <div className="state-box">
+          <p>No restaurants in {profile.city} match that. Try removing a filter, or ask Genie.</p>
+          <div className="state-actions">
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={() => {
+                setFilters({});
+                setQuery("");
+              }}
+            >
+              Clear search and filters
+            </button>
+            <button type="button" className="secondary-btn" onClick={onAskGenie}>
+              Ask Genie
+            </button>
+          </div>
+        </div>
+      ) : (
+        <ul className="restaurant-list">
+          {results.map((r) => (
+            <li key={r.restaurant_id} className={r.is_open ? "restaurant-row" : "restaurant-row closed"}>
+              <PlateArt
+                seed={r.restaurant_id + r.cuisines.join()}
+                label={`Plate illustration for ${r.name}`}
+              />
+              <div className="restaurant-main">
+                <h3>{r.name}</h3>
+                <p className="muted">{r.cuisines.join(" · ")}</p>
+                <p className="restaurant-meta">
+                  <StarRating rating={r.rating} />
+                  <span>{r.eta_minutes} min</span>
+                  <span className="price">{rupees(r.price_for_two)} for two</span>
+                  <span>{r.distance_km} km</span>
+                </p>
+                {!r.is_open && <p className="closed-note">Closed now — cannot take orders.</p>}
+              </div>
+              <button
+                type="button"
+                className="secondary-btn"
+                onClick={() => onOpenMenu(r.restaurant_id)}
+                aria-label={r.is_open ? `See menu of ${r.name}` : `See menu of ${r.name} (closed now)`}
+              >
+                {r.is_open ? "Menu" : "View menu"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

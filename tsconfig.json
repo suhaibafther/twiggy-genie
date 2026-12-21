@@ -19,5 +19,9 @@
     "src",
     "test",
     "scripts"
+  ],
+  "exclude": [
+    "src/client",
+    "vite.config.ts"
   ]
 }

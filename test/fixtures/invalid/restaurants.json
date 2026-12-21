@@ -1,0 +1,14 @@
+[
+  {
+    "city": "Chennai",
+    "cuisines": ["South Indian"],
+    "description": "Rating is invalid on purpose.",
+    "distanceKm": 2.5,
+    "id": "fix-r1",
+    "isOpen": true,
+    "name": "Fixture Broken House",
+    "prepMinutes": 15,
+    "priceForTwo": 400,
+    "rating": "not-a-number"
+  }
+]

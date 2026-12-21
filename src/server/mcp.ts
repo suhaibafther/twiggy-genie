@@ -25,7 +25,7 @@ export function createMcpHandler(commerce: Commerce) {
     try {
       const header = req.headers.authorization ?? "";
       const token = header.startsWith("Bearer ") ? header.slice(7) : undefined;
-      user = commerce.userForToken(token);
+      user = await commerce.userForToken(token);
     } catch (err) {
       const message = err instanceof CommerceError ? err.message : "Unauthorized";
       res.status(401).json({
@@ -42,7 +42,7 @@ export function createMcpHandler(commerce: Commerce) {
         tool.name,
         { description: tool.description, inputSchema: tool.inputSchema },
         async (args: Record<string, unknown>) => {
-          const out = runTool(commerce, user, tool.name, args ?? {});
+          const out = await runTool(commerce, user, tool.name, args ?? {});
           if (!out.ok) {
             return {
               isError: true,

@@ -1,0 +1,16 @@
+[
+  {
+    "allergens": ["peanut"],
+    "budget": 1000,
+    "city": "Chennai",
+    "diet": "veg",
+    "expect_contains": "Added",
+    "messages": ["add fixture masala dosa"],
+    "name": "fixture intent: add a dosa"
+  },
+  {
+    "id": "fixture-intent-2",
+    "message": "show restaurants",
+    "profile": { "allergens": [], "budget": 500, "city": "Chennai", "diet": "jain" }
+  }
+]

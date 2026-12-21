@@ -1,5 +1,11 @@
 # Render blueprint: one web service serving UI + REST + MCP.
-# Not deployed in Phase 1; used when the live link is created.
+# Not deployed yet; used when the live link is created.
+# DATABASE_URL must be set in Render's Environment page to a hosted
+# Postgres connection string (free tier) so tokens/orders survive
+# restarts. LLM_API_KEY (Gemini, from Google AI Studio) enables the
+# Phase 3 LLM agent; without it Genie runs rule-based and says so.
+# sync: false means Render prompts for the value and it is never
+# stored in this repo.
 services:
   - type: web
     name: twiggy-genie
@@ -11,3 +17,11 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "24"
+      - key: DATABASE_URL
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_BASE_URL
+        value: "https://generativelanguage.googleapis.com/v1beta/openai/"
+      - key: LLM_MODEL
+        value: "gemini-3.8-flash"

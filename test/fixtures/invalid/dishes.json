@@ -1,0 +1,12 @@
+[
+  {
+    "allergens": ["kryptonite"],
+    "category": "South Indian",
+    "description": "Unknown allergen on purpose.",
+    "diet": "veg",
+    "id": "fix-d1",
+    "name": "Fixture Dish",
+    "price": 120,
+    "restaurantId": "fix-r1"
+  }
+]

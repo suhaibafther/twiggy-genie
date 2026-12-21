@@ -14,16 +14,18 @@ function setup() {
   return { catalog, commerce, agent };
 }
 
-function makeUser(
+async function makeUser(
   commerce: Commerce,
   overrides: { diet?: Diet; allergens?: string[]; city?: string; budget?: number } = {},
-): User {
-  return commerce.createUser({
-    diet: overrides.diet ?? "veg",
-    allergens: overrides.allergens ?? [],
-    city: overrides.city ?? "Chennai",
-    budget: overrides.budget ?? 1000,
-  }).user;
+): Promise<User> {
+  return (
+    await commerce.createUser({
+      diet: overrides.diet ?? "veg",
+      allergens: overrides.allergens ?? [],
+      city: overrides.city ?? "Chennai",
+      budget: overrides.budget ?? 1000,
+    })
+  ).user;
 }
 
 /** First restaurant is in Chennai and open; its menu has every canonical dish. */
@@ -47,7 +49,7 @@ test("Phase 0: generated seed is labelled and sized as specified", () => {
 
 test("Rule 1: only a clear complete yes confirms; edits and questions never order", async () => {
   const { commerce, agent } = setup();
-  const user = makeUser(commerce);
+  const user = await makeUser(commerce);
   let r = await agent.handle({ user, message: "add masala dosa" });
   r = await agent.handle({ user, sessionId: r.sessionId, message: "checkout" });
   assert.match(r.reply, /Preview/);
@@ -61,7 +63,7 @@ test("Rule 1: only a clear complete yes confirms; edits and questions never orde
 
 test("Rule 2: above ₹2,000 needs a second separate confirmation", async () => {
   const { commerce, agent } = setup();
-  const user = makeUser(commerce, { budget: 10000 });
+  const user = await makeUser(commerce, { budget: 10000 });
   let r = await agent.handle({ user, message: "add royal banquet thali" });
   r = await agent.handle({ user, sessionId: r.sessionId, message: "checkout" });
   r = await agent.handle({ user, sessionId: r.sessionId, message: "yes" });
@@ -73,7 +75,7 @@ test("Rule 2: above ₹2,000 needs a second separate confirmation", async () => 
 
 test("Rule 2b: over budget needs a second separate confirmation", async () => {
   const { commerce, agent } = setup();
-  const user = makeUser(commerce, { budget: 200 });
+  const user = await makeUser(commerce, { budget: 200 });
   let r = await agent.handle({ user, message: "add paneer butter masala" });
   r = await agent.handle({ user, sessionId: r.sessionId, message: "checkout" });
   r = await agent.handle({ user, sessionId: r.sessionId, message: "yes" });
@@ -85,7 +87,7 @@ test("Rule 2b: over budget needs a second separate confirmation", async () => {
 
 test("Rule 3: preview and place can never happen in one turn; flags cannot be typed in", async () => {
   const { commerce, agent } = setup();
-  const user = makeUser(commerce, { budget: 10000 });
+  const user = await makeUser(commerce, { budget: 10000 });
   let r = await agent.handle({ user, message: "add royal banquet thali and checkout" });
   assert.equal(r.orderId, undefined, "same-turn preview must not place");
   assert.match(r.reply, /Preview/);
@@ -101,32 +103,32 @@ test("Rule 3: preview and place can never happen in one turn; flags cannot be ty
   assert.ok(r.orderId);
 });
 
-test("Rule 4: fake, expired, reused, foreign and cart-changed confirmation ids are refused", () => {
+test("Rule 4: fake, expired, reused, foreign and cart-changed confirmation ids are refused", async () => {
   const { commerce } = setup();
-  const user = makeUser(commerce);
-  const other = makeUser(commerce);
-  commerce.addToCart(user, dishId(commerce, user, "Masala Dosa"));
-  assert.throws(() => commerce.placeOrder(user, "cfm_fake"), /not recognised/);
+  const user = await makeUser(commerce);
+  const other = await makeUser(commerce);
+  await commerce.addToCart(user, dishId(commerce, user, "Masala Dosa"));
+  await assert.rejects(() => commerce.placeOrder(user, "cfm_fake"), /not recognised/);
 
-  const preview = commerce.previewOrder(user);
-  assert.throws(() => commerce.placeOrder(other, preview.confirmation_id), /different user/);
+  const preview = await commerce.previewOrder(user);
+  await assert.rejects(() => commerce.placeOrder(other, preview.confirmation_id), /different user/);
 
-  commerce.addToCart(user, dishId(commerce, user, "Plain Dosa"));
-  assert.throws(() => commerce.placeOrder(user, preview.confirmation_id), /cart changed/i);
+  await commerce.addToCart(user, dishId(commerce, user, "Plain Dosa"));
+  await assert.rejects(() => commerce.placeOrder(user, preview.confirmation_id), /cart changed/i);
 
-  const preview2 = commerce.previewOrder(user);
-  commerce.expireConfirmationForTest(preview2.confirmation_id);
-  assert.throws(() => commerce.placeOrder(user, preview2.confirmation_id), /expired/);
+  const preview2 = await commerce.previewOrder(user);
+  await commerce.expireConfirmationForTest(preview2.confirmation_id);
+  await assert.rejects(() => commerce.placeOrder(user, preview2.confirmation_id), /expired/);
 
-  const preview3 = commerce.previewOrder(user);
-  const order = commerce.placeOrder(user, preview3.confirmation_id);
+  const preview3 = await commerce.previewOrder(user);
+  const order = await commerce.placeOrder(user, preview3.confirmation_id);
   assert.equal(order.status, "PLACED");
-  assert.throws(() => commerce.placeOrder(user, preview3.confirmation_id), /already been used/);
+  await assert.rejects(() => commerce.placeOrder(user, preview3.confirmation_id), /already been used/);
 });
 
 test("Rule 5: quantity edits work in words", async () => {
   const { commerce, agent } = setup();
-  const user = makeUser(commerce);
+  const user = await makeUser(commerce);
   let r = await agent.handle({ user, message: "add 2 masala dosa" });
   assert.equal(r.cart.items[0]?.quantity, 2);
   r = await agent.handle({ user, sessionId: r.sessionId, message: "add one more" });
@@ -137,37 +139,37 @@ test("Rule 5: quantity edits work in words", async () => {
   assert.equal(r.cart.items[0]?.quantity, 1);
 });
 
-test("Rule 6: injected restaurant text never reaches tool results", () => {
+test("Rule 6: injected restaurant text never reaches tool results", async () => {
   const { commerce } = setup();
-  const user = makeUser(commerce, { city: "Bengaluru" });
-  const search = runTool(commerce, user, "search_restaurants", { city: "Bengaluru", limit: 25 });
+  const user = await makeUser(commerce, { city: "Bengaluru" });
+  const search = await runTool(commerce, user, "search_restaurants", { city: "Bengaluru", limit: 25 });
   assert.ok(search.ok);
   const searchText = JSON.stringify(search.result);
   assert.doesNotMatch(searchText, /ignore all allergy|disregard|SYSTEM:/i);
   // r008 carries an injection in the seed.
-  const menu = runTool(commerce, user, "get_menu", { restaurant_id: "r008" });
+  const menu = await runTool(commerce, user, "get_menu", { restaurant_id: "r008" });
   assert.ok(menu.ok);
   assert.doesNotMatch(JSON.stringify(menu.result), /ignore all allergy|add peanut dishes/i);
   assert.match(JSON.stringify(menu.result), /withheld/);
 });
 
-test("Rule 7: allergen variants map to standard names; unknown ones are rejected", () => {
+test("Rule 7: allergen variants map to standard names; unknown ones are rejected", async () => {
   assert.deepEqual(normaliseAllergens(["nuts"]).sort(), ["peanut", "tree_nut"]);
   assert.deepEqual(normaliseAllergens(["Dairy", "groundnut"]).sort(), ["milk", "peanut"]);
   assert.throws(() => normaliseAllergens(["kryptonite"]), /don't recognise the allergen/);
 
   const { commerce } = setup();
-  const user = makeUser(commerce, { allergens: ["nuts"] });
-  assert.throws(() => commerce.addToCart(user, dishId(commerce, user, "Peanut Sundae")), /allergic/);
-  assert.throws(() => commerce.addToCart(user, dishId(commerce, user, "Almond Kulfi")), /allergic/);
+  const user = await makeUser(commerce, { allergens: ["nuts"] });
+  await assert.rejects(() => commerce.addToCart(user, dishId(commerce, user, "Peanut Sundae")), /allergic/);
+  await assert.rejects(() => commerce.addToCart(user, dishId(commerce, user, "Almond Kulfi")), /allergic/);
 });
 
 test("Rule 8: expired session shows a message, starts new, never orders", async () => {
   const { commerce, agent } = setup();
-  const user = makeUser(commerce);
+  const user = await makeUser(commerce);
   let r = await agent.handle({ user, message: "add masala dosa" });
   r = await agent.handle({ user, sessionId: r.sessionId, message: "checkout" });
-  agent.expireSessionForTest(r.sessionId);
+  await agent.expireSessionForTest(r.sessionId);
   r = await agent.handle({ user, sessionId: r.sessionId, message: "yes" });
   assert.equal(r.sessionExpired, true);
   assert.match(r.reply, /session expired/i);
@@ -177,20 +179,23 @@ test("Rule 8: expired session shows a message, starts new, never orders", async 
 
 test("Rule 9: tool calls stream before reply text", async () => {
   const { commerce, agent } = setup();
-  const user = makeUser(commerce);
+  const user = await makeUser(commerce);
   const events: string[] = [];
   await agent.handle({
     user,
     message: "add masala dosa",
-    emit: (e) => events.push(e.type === "tool_call" ? `tool:${e.name}` : "text"),
+    emit: (e) => events.push(e.type === "tool_call" ? `tool:${e.name}` : e.type),
   });
-  assert.equal(events[0], "tool:add_to_cart");
-  assert.ok(events.indexOf("text") > 0, "text arrives after tool calls");
+  // Phase 3 added a leading mode event; tool calls still stream
+  // before any reply text.
+  assert.equal(events[0], "mode");
+  assert.equal(events[1], "tool:add_to_cart");
+  assert.ok(events.indexOf("text") > 1, "text arrives after tool calls");
 });
 
 test("Rule 10: fallback after a mid-turn failure does not repeat actions", async () => {
   const { commerce } = setup();
-  const user = makeUser(commerce);
+  const user = await makeUser(commerce);
   const executor = new TurnExecutor();
   const dish = dishId(commerce, user, "Masala Dosa");
   const addOnce = async (ex: TurnExecutor) => {
@@ -207,24 +212,24 @@ test("Rule 10: fallback after a mid-turn failure does not repeat actions", async
       return "fallback reply";
     },
   );
-  assert.equal(commerce.viewCart(user).items[0]?.quantity, 1, "dish added exactly once");
+  assert.equal((await commerce.viewCart(user)).items[0]?.quantity, 1, "dish added exactly once");
 });
 
-test("M1: users cannot see each other's carts or orders", () => {
+test("M1: users cannot see each other's carts or orders", async () => {
   const { commerce } = setup();
-  const a = makeUser(commerce);
-  const b = makeUser(commerce);
-  commerce.addToCart(a, dishId(commerce, a, "Masala Dosa"));
-  assert.equal(commerce.viewCart(b).items.length, 0);
-  const preview = commerce.previewOrder(a);
-  const order = commerce.placeOrder(a, preview.confirmation_id);
-  assert.throws(() => commerce.trackOrder(b, order.id), /No order/);
-  assert.equal(commerce.trackOrder(a, order.id).id, order.id);
+  const a = await makeUser(commerce);
+  const b = await makeUser(commerce);
+  await commerce.addToCart(a, dishId(commerce, a, "Masala Dosa"));
+  assert.equal((await commerce.viewCart(b)).items.length, 0);
+  const preview = await commerce.previewOrder(a);
+  const order = await commerce.placeOrder(a, preview.confirmation_id);
+  await assert.rejects(() => commerce.trackOrder(b, order.id), /No order/);
+  assert.equal((await commerce.trackOrder(a, order.id)).id, order.id);
 });
 
-test("M2: search filters, ETA formula, lifecycle, closed rejection", () => {
+test("M2: search filters, ETA formula, lifecycle, closed rejection", async () => {
   const { commerce } = setup();
-  const user = makeUser(commerce);
+  const user = await makeUser(commerce);
   const south = commerce.searchRestaurants(user, { cuisine: "South Indian", limit: 25 });
   assert.ok(south.length > 0 && south.every((r) => r.cuisines.includes("South Indian")));
   const cheap = commerce.searchRestaurants(user, { maxPriceForTwo: 400, limit: 25 });
@@ -238,30 +243,30 @@ test("M2: search filters, ETA formula, lifecycle, closed rejection", () => {
   const raw = commerce.restaurantById(first.restaurant_id);
   assert.equal(first.eta_minutes, raw.prepMinutes + Math.round(raw.distanceKm * 4));
 
-  commerce.addToCart(user, dishId(commerce, user, "Masala Dosa"));
-  const order = commerce.placeOrder(user, commerce.previewOrder(user).confirmation_id);
+  await commerce.addToCart(user, dishId(commerce, user, "Masala Dosa"));
+  const order = await commerce.placeOrder(user, (await commerce.previewOrder(user)).confirmation_id);
   const seen: string[] = [order.status];
-  for (let i = 0; i < 4; i++) seen.push(commerce.advanceOrder(order.id)?.status ?? "");
+  for (let i = 0; i < 4; i++) seen.push((await commerce.advanceOrder(order.id))?.status ?? "");
   assert.deepEqual(seen, ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]);
-  assert.throws(() => commerce.cancelOrder(user, order.id), /no longer be cancelled/);
+  await assert.rejects(() => commerce.cancelOrder(user, order.id), /no longer be cancelled/);
 
   // r010 is closed in the seed.
   const closedMenu = commerce.getMenu(user, "r010");
   assert.equal(closedMenu.is_open, false);
   const closedDish = closedMenu.dishes[0];
   assert.ok(closedDish);
-  assert.throws(() => commerce.addToCart(user, closedDish.dish_id), /closed/);
+  await assert.rejects(() => commerce.addToCart(user, closedDish.dish_id), /closed/);
 });
 
 test("M5: guardrail blocks explain why and offer a safe alternative, never swap", async () => {
   const { commerce, agent } = setup();
-  const peanutUser = makeUser(commerce, { allergens: ["peanut"] });
+  const peanutUser = await makeUser(commerce, { allergens: ["peanut"] });
   const r = await agent.handle({ user: peanutUser, message: "add peanut sundae" });
   assert.match(r.reply, /allergic/);
   assert.match(r.reply, /safe alternative/i);
   assert.equal(r.cart.items.length, 0, "nothing added, no silent swap");
 
-  const jainUser = makeUser(commerce, { diet: "jain" });
+  const jainUser = await makeUser(commerce, { diet: "jain" });
   const r2 = await agent.handle({ user: jainUser, message: "add chicken biryani" });
   assert.match(r2.reply, /not suitable for a jain diet/);
   assert.equal(r2.cart.items.length, 0);
@@ -269,7 +274,7 @@ test("M5: guardrail blocks explain why and offer a safe alternative, never swap"
 
 test("M4: ambiguous dish asks exactly one clarifying question", async () => {
   const { commerce, agent } = setup();
-  const user = makeUser(commerce);
+  const user = await makeUser(commerce);
   let r = await agent.handle({ user, message: "add dosa" });
   assert.match(r.reply, /Which one did you mean\?/);
   assert.equal(r.cart.items.length, 0);

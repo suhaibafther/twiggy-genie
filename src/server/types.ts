@@ -131,6 +131,78 @@ export interface Confirmation {
   used: boolean;
 }
 
+/** A preview waiting inside a Genie chat session for a clear yes. */
+export interface PendingPreview {
+  confirmationId: string;
+  total: number;
+  needsHighValue: boolean;
+  needsBudgetAck: boolean;
+  stage: "awaiting_yes" | "awaiting_second_yes";
+}
+
+/**
+ * Genie chat session state. Persisted through the Store from Phase 2,
+ * so a pending preview survives a server restart. The confirmation id
+ * lives here, in server state, never with a model.
+ */
+export interface ChatSession {
+  id: string;
+  userId: string;
+  pending: PendingPreview | null;
+  clarifyOptions: Dish[];
+  clarifyQuantity: number;
+  lastDishId: string | null;
+  lastOrderId: string | null;
+  lastSeenAt: number;
+}
+
+/**
+ * Preference memory (Phase 5): favourites are DERIVED from past
+ * orders, never stored as a separate profile. The only persisted
+ * state is when the user cleared memory; orders at or before that
+ * moment stop counting, but the orders themselves are never deleted.
+ * New orders after a clear rebuild memory from scratch.
+ */
+export interface PreferenceMemory {
+  userId: string;
+  clearedAt: string | null;
+}
+
+/**
+ * Shared-link group order (Phase 5). The host is a real user; guests
+ * join with just a name, diet and allergens (no account). Every dish
+ * added is checked against EACH member's diet/allergens. Only the
+ * host can preview/confirm/place: previewing locks the group and
+ * loads its items into the host's cart, so the exact same
+ * confirmation-id machinery guards the group order too.
+ */
+export interface GroupMember {
+  id: string;
+  name: string;
+  diet: Diet;
+  allergens: Allergen[];
+  isHost: boolean;
+}
+
+export interface GroupItem {
+  dishId: string;
+  quantity: number;
+  addedBy: string;
+}
+
+export interface GroupOrder {
+  id: string;
+  /** Short share code in the link; knowing it is how guests join. */
+  code: string;
+  hostUserId: string;
+  members: GroupMember[];
+  restaurantId: string | null;
+  items: GroupItem[];
+  status: "open" | "locked" | "placed";
+  orderId: string | null;
+  createdAt: string;
+}
+
 /** Error type the adapters turn into clean API/tool errors. */
 export class CommerceError extends Error {
   readonly code: string;
