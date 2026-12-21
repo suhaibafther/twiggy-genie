@@ -1,0 +1,13 @@
+# Render blueprint: one web service serving UI + REST + MCP.
+# Not deployed in Phase 1; used when the live link is created.
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
