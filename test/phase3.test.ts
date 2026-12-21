@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { GenieAgent } from "../src/server/agent.js";
 import { Commerce } from "../src/server/commerce.js";
 import { loadCatalog } from "../src/server/data.js";
-import { type LlmConfig, llmConfigFromEnv } from "../src/server/llm.js";
+import { type LlmConfig, LlmError, llmConfigFromEnv, streamChatCompletion } from "../src/server/llm.js";
 import { MemoryStore } from "../src/server/store.js";
 import type { User } from "../src/server/types.js";
 import { type LlmStub, requestMessages, startLlmStub, toolResults } from "./llm-stub.js";
@@ -48,6 +48,7 @@ function llmAgent(commerce: Commerce, stub: LlmStub, overrides: Partial<LlmConfi
       apiKey: "test-key-not-real",
       baseUrl: stub.baseUrl,
       model: "gemini-3.8-flash",
+      reasoningEffort: "low",
       timeoutMs: 2000,
       sessionLimitPerHour: 30,
       ipLimitPerHour: 100,
@@ -61,10 +62,25 @@ test("config: env defaults are the documented Gemini endpoint and model; no key 
   assert.equal(empty.apiKey, undefined);
   assert.equal(empty.baseUrl, "https://generativelanguage.googleapis.com/v1beta/openai/");
   assert.equal(empty.model, "gemini-3.8-flash");
-  const set = llmConfigFromEnv({ LLM_API_KEY: " k ", LLM_MODEL: "gemini-x", LLM_RATE_LIMIT_IP: "5" });
+  // Low reasoning (fastest supported on this model) and a 60s
+  // timeout: medium thinking hung live turns past the old 30s cap.
+  assert.equal(empty.reasoningEffort, "low");
+  assert.equal(empty.timeoutMs, 60_000);
+  const set = llmConfigFromEnv({
+    LLM_API_KEY: " k ",
+    LLM_MODEL: "gemini-x",
+    LLM_RATE_LIMIT_IP: "5",
+    LLM_REASONING_EFFORT: "high",
+    LLM_TIMEOUT_MS: "45000",
+  });
   assert.equal(set.apiKey, "k");
   assert.equal(set.model, "gemini-x");
   assert.equal(set.ipLimitPerHour, 5);
+  assert.equal(set.reasoningEffort, "high", "env override is respected");
+  assert.equal(set.timeoutMs, 45_000);
+  // Invalid effort falls back to the safe default, never passes through.
+  assert.equal(llmConfigFromEnv({ LLM_REASONING_EFFORT: "turbo" }).reasoningEffort, "low");
+  assert.equal(llmConfigFromEnv({ LLM_REASONING_EFFORT: " MEDIUM " }).reasoningEffort, "medium");
 });
 
 test("missing key: rule-based mode runs and says so", async () => {
@@ -116,6 +132,7 @@ test("tool-call round trip: extra fields and thought signature returned verbatim
     assert.equal(stub.requests.length, 2);
     assert.equal(stub.requests[0]?.authorization, "Bearer test-key-not-real");
     assert.equal(stub.requests[0]?.body.model, "gemini-3.8-flash");
+    assert.equal(stub.requests[0]?.body.reasoning_effort, "low", "low reasoning by default");
     // The model is never offered the confirmation flags to set.
     const tools = stub.requests[0]?.body.tools as { function: { name: string; parameters: unknown } }[];
     const place = tools.find((t) => t.function.name === "place_order");
@@ -370,5 +387,66 @@ test("model claiming an order was placed without placing is corrected by code", 
     assert.match(r.reply, /no order has been placed yet/i);
   } finally {
     await stub.close();
+  }
+});
+
+test("reasoning_effort override is sent in the request body", async () => {
+  const { commerce } = setup();
+  const user = await makeUser(commerce);
+  const stub = await startLlmStub(() => ({ text: "Hello from the model." }));
+  try {
+    const r = await llmAgent(commerce, stub, { reasoningEffort: "medium" }).handle({
+      user,
+      message: "hi",
+    });
+    assert.equal(r.mode, "llm");
+    assert.equal(stub.requests[0]?.body.reasoning_effort, "medium");
+  } finally {
+    await stub.close();
+  }
+});
+
+test("network failure and timeout are distinguished, with safe diagnostics", async () => {
+  const base: LlmConfig = {
+    apiKey: "test-key-not-real",
+    baseUrl: "http://127.0.0.1:1/v1beta/openai/",
+    model: "gemini-3.8-flash",
+    reasoningEffort: "low",
+    timeoutMs: 2000,
+    sessionLimitPerHour: 30,
+    ipLimitPerHour: 100,
+  };
+  // Nothing listens on port 1: a network failure, not a timeout.
+  await assert.rejects(
+    streamChatCompletion(base, [{ role: "user", content: "hi" }], () => {}),
+    (err: unknown) => {
+      assert.ok(err instanceof LlmError);
+      assert.match(err.message, /LLM request failed \(network error/);
+      assert.doesNotMatch(err.message, /timed out/);
+      assert.match(err.diagnostic ?? "", /^network error \(/);
+      assert.ok(!err.message.includes("test-key-not-real"), "key never in error");
+      assert.ok(!(err.diagnostic ?? "").includes("test-key-not-real"));
+      return true;
+    },
+  );
+
+  // A stub that answers too slowly: our abort fires, labelled timeout.
+  const slow = await startLlmStub(() => ({ text: "too late", delayMs: 300 }));
+  try {
+    await assert.rejects(
+      streamChatCompletion(
+        { ...base, baseUrl: slow.baseUrl, timeoutMs: 50 },
+        [{ role: "user", content: "hi" }],
+        () => {},
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof LlmError);
+        assert.match(err.message, /LLM request timed out after 50ms/);
+        assert.equal(err.diagnostic, "timeout after 50ms (abort)");
+        return true;
+      },
+    );
+  } finally {
+    await slow.close();
   }
 });

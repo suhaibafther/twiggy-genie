@@ -25,3 +25,8 @@ services:
         value: "https://generativelanguage.googleapis.com/v1beta/openai/"
       - key: LLM_MODEL
         value: "gemini-3.8-flash"
+      # Low thinking effort: the model defaults to medium, which
+      # hung live chat turns past the timeout. Food ordering
+      # needs speed, not deep reasoning.
+      - key: LLM_REASONING_EFFORT
+        value: "low"

@@ -40,7 +40,11 @@ an in-memory store is used. With `LLM_API_KEY` set (Gemini key from
 Google AI Studio, server-side only), Genie chat uses the LLM agent;
 without it the rule-based agent runs. Every chat response carries a
 `mode` (`llm` / `rule-based` / `fallback`) so the UI can show which
-brain answered. See `.env.example`.
+brain answered. LLM requests send `reasoning_effort: "low"` by
+default (`LLM_REASONING_EFFORT`, minimal|low|medium|high) because
+`gemini-3.8-flash` defaults to medium thinking, which is slow for
+food ordering, and time out after 60s (`LLM_TIMEOUT_MS`). See
+`.env.example`.
 
 ## Get a test token (for MCP clients)
 

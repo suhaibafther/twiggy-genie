@@ -17,10 +17,13 @@
  * streaming-only `index` markers are dropped, as the OpenAI SDK does.
  */
 
+export type LlmReasoningEffort = "minimal" | "low" | "medium" | "high";
+
 export interface LlmConfig {
   apiKey: string | undefined;
   baseUrl: string;
   model: string;
+  reasoningEffort: LlmReasoningEffort;
   timeoutMs: number;
   sessionLimitPerHour: number;
   ipLimitPerHour: number;
@@ -28,10 +31,25 @@ export interface LlmConfig {
 
 export const DEFAULT_LLM_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/";
 export const DEFAULT_LLM_MODEL = "gemini-3.8-flash";
+export const DEFAULT_LLM_TIMEOUT_MS = 60_000;
+/**
+ * Gemini 3.8 Flash defaults to medium thinking, which can keep a
+ * food-ordering turn waiting far longer than the task needs. "low"
+ * is the fastest supported setting for this model ("minimal" is
+ * not supported on gemini-3.8-flash), so it is the default here.
+ */
+export const DEFAULT_LLM_REASONING_EFFORT: LlmReasoningEffort = "low";
+
+const REASONING_EFFORTS: readonly LlmReasoningEffort[] = ["minimal", "low", "medium", "high"];
 
 function positiveInt(raw: string | undefined, fallback: number): number {
   const n = Number(raw);
   return Number.isInteger(n) && n > 0 ? n : fallback;
+}
+
+function reasoningEffort(raw: string | undefined): LlmReasoningEffort {
+  const value = raw?.trim().toLowerCase();
+  return REASONING_EFFORTS.find((effort) => effort === value) ?? DEFAULT_LLM_REASONING_EFFORT;
 }
 
 /** All LLM settings come from env vars; nothing is hard-coded but defaults. */
@@ -41,19 +59,55 @@ export function llmConfigFromEnv(env: NodeJS.ProcessEnv = process.env): LlmConfi
     apiKey: apiKey ? apiKey : undefined,
     baseUrl: env.LLM_BASE_URL?.trim() || DEFAULT_LLM_BASE_URL,
     model: env.LLM_MODEL?.trim() || DEFAULT_LLM_MODEL,
-    timeoutMs: positiveInt(env.LLM_TIMEOUT_MS, 30_000),
+    reasoningEffort: reasoningEffort(env.LLM_REASONING_EFFORT),
+    timeoutMs: positiveInt(env.LLM_TIMEOUT_MS, DEFAULT_LLM_TIMEOUT_MS),
     sessionLimitPerHour: positiveInt(env.LLM_RATE_LIMIT_SESSION, 30),
     ipLimitPerHour: positiveInt(env.LLM_RATE_LIMIT_IP, 100),
   };
 }
 
-/** Provider failure (429 quota, timeout, network). Message never contains the key. */
+/**
+ * Provider failure (429 quota, timeout, network). The message and
+ * diagnostic never contain the key, request headers, or provider
+ * response body — only a status code or a safe error name/code.
+ */
 export class LlmError extends Error {
   readonly status: number | undefined;
-  constructor(message: string, status?: number) {
+  readonly diagnostic: string | undefined;
+  constructor(message: string, status?: number, diagnostic?: string) {
     super(message);
     this.status = status;
+    this.diagnostic = diagnostic;
   }
+}
+
+/** Keep only a short, identifier-like token (error name/code) for logs. */
+function safeToken(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const token = value.replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 64);
+  return token || undefined;
+}
+
+/**
+ * Turn a fetch/stream failure into a safe diagnostic. Distinguishes
+ * our own abort (timeout) from other network failures, using only
+ * the error name and cause code (e.g. ECONNRESET) — never messages,
+ * which could embed URLs or other request detail.
+ */
+function failureDiagnostic(err: unknown, timedOut: boolean, timeoutMs: number): string {
+  if (timedOut) return `timeout after ${timeoutMs}ms (abort)`;
+  const name = err instanceof Error ? safeToken(err.name) : undefined;
+  if (name === "SyntaxError") return "invalid stream data (SyntaxError)";
+  const cause = err instanceof Error ? err.cause : undefined;
+  const causeCode =
+    cause !== null && typeof cause === "object" && "code" in cause
+      ? safeToken((cause as { code: unknown }).code)
+      : undefined;
+  const causeName = cause instanceof Error ? safeToken(cause.name) : undefined;
+  const parts = [name, causeCode ?? causeName].filter(
+    (part, index, all) => part !== undefined && all.indexOf(part) === index,
+  );
+  return parts.length > 0 ? `network error (${parts.join("/")})` : "network error";
 }
 
 /**
@@ -257,7 +311,11 @@ export async function streamChatCompletion(
   if (!config.apiKey) throw new LlmError("No LLM API key configured.");
   const url = `${config.baseUrl.replace(/\/?$/, "/")}chat/completions`;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), config.timeoutMs);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, config.timeoutMs);
   let response: Response;
   try {
     response = await fetch(url, {
@@ -271,18 +329,31 @@ export async function streamChatCompletion(
         messages,
         tools: MODEL_TOOLS,
         tool_choice: "auto",
+        // Food ordering needs speed, not deep reasoning: Gemini
+        // 3.8 Flash defaults to medium thinking, so ask for low.
+        reasoning_effort: config.reasoningEffort,
         stream: true,
         stream_options: { include_usage: true },
       }),
       signal: controller.signal,
     });
-  } catch {
-    throw new LlmError("LLM request failed or timed out.");
+  } catch (err) {
+    clearTimeout(timer);
+    const diagnostic = failureDiagnostic(err, timedOut, config.timeoutMs);
+    throw new LlmError(
+      timedOut ? `LLM request timed out after ${config.timeoutMs}ms.` : `LLM request failed (${diagnostic}).`,
+      undefined,
+      diagnostic,
+    );
   }
   if (!response.ok || !response.body) {
     clearTimeout(timer);
     // Status only: never echo the provider body or headers to users/logs.
-    throw new LlmError(`LLM request failed with status ${response.status}.`, response.status);
+    throw new LlmError(
+      `LLM request failed with status ${response.status}.`,
+      response.status,
+      `http status ${response.status}`,
+    );
   }
 
   let text = "";
@@ -362,7 +433,12 @@ export async function streamChatCompletion(
     }
   } catch (err) {
     if (err instanceof LlmError) throw err;
-    throw new LlmError("LLM stream failed or timed out.");
+    const diagnostic = failureDiagnostic(err, timedOut, config.timeoutMs);
+    throw new LlmError(
+      timedOut ? `LLM stream timed out after ${config.timeoutMs}ms.` : `LLM stream failed (${diagnostic}).`,
+      undefined,
+      diagnostic,
+    );
   } finally {
     clearTimeout(timer);
   }

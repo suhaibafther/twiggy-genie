@@ -416,6 +416,7 @@ async function mockedStubLatency(
         apiKey: "stub-key-not-real",
         baseUrl: stub.baseUrl,
         model: "gemini-3.8-flash",
+        reasoningEffort: "low",
         timeoutMs: 5000,
         sessionLimitPerHour: 30,
         ipLimitPerHour: 100,

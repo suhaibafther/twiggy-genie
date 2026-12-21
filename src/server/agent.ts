@@ -10,6 +10,7 @@ import {
 } from "./language.js";
 import {
   type LlmConfig,
+  LlmError,
   type LlmToolCall,
   type LlmUsage,
   llmConfigFromEnv,
@@ -289,10 +290,15 @@ export class GenieAgent {
       } catch (err) {
         // 429 / timeout / provider error: finish the turn with the
         // rule-based agent. The shared TurnExecutor guarantees no
-        // executed action repeats. Status only in logs, never the key.
+        // executed action repeats. Only the safe diagnostic (status
+        // or error name/code) goes in logs, never the key or body.
         console.error(
           "LLM turn failed, falling back to rule-based:",
-          err instanceof Error ? err.message : "unknown error",
+          err instanceof LlmError
+            ? `${err.message}${err.diagnostic ? ` [${err.diagnostic}]` : ""}`
+            : err instanceof Error
+              ? err.name
+              : "unknown error",
         );
         mode = "fallback";
         emit({ type: "mode", mode });
