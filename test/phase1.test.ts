@@ -164,17 +164,25 @@ test("Rule 7: allergen variants map to standard names; unknown ones are rejected
   await assert.rejects(() => commerce.addToCart(user, dishId(commerce, user, "Almond Kulfi")), /allergic/);
 });
 
-test("Rule 8: expired session shows a message, starts new, never orders", async () => {
+test("Rule 8: expired session recovers silently, yes never orders", async () => {
   const { commerce, agent } = setup();
   const user = await makeUser(commerce);
   let r = await agent.handle({ user, message: "add masala dosa" });
   r = await agent.handle({ user, sessionId: r.sessionId, message: "checkout" });
   await agent.expireSessionForTest(r.sessionId);
+  // A bare yes to the dead preview: explain, never order, never blank.
   r = await agent.handle({ user, sessionId: r.sessionId, message: "yes" });
   assert.equal(r.sessionExpired, true);
-  assert.match(r.reply, /session expired/i);
+  assert.match(r.reply, /preview had expired/i);
   assert.equal(r.orderId, undefined);
   assert.ok(r.reply.length > 20, "never a blank reply");
+  // A normal message after expiry is handled in the fresh session
+  // with no "session expired" bubble.
+  await agent.expireSessionForTest(r.sessionId);
+  r = await agent.handle({ user, sessionId: r.sessionId, message: "show my cart" });
+  assert.equal(r.sessionExpired, true);
+  assert.doesNotMatch(r.reply, /session expired/i);
+  assert.ok(r.reply.length > 0, "message still answered");
 });
 
 test("Rule 9: tool calls stream before reply text", async () => {

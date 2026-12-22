@@ -255,7 +255,14 @@ export class GenieAgent {
     ctx.callTool = (name, args, key) => this.executeTool(ctx, name, args, key);
 
     const notices: string[] = [];
-    if (sessionExpired) notices.push("Your previous session expired, so I started a new one. ");
+    // Silent recovery: an expired chat session is replaced and the
+    // message is handled in the new one, so a normal message needs
+    // no "session expired" bubble. Only a bare yes needs explaining,
+    // because the preview it meant to confirm is gone and nothing
+    // was ordered.
+    if (sessionExpired && isClearYes(ctx.text)) {
+      notices.push("That preview had expired, so nothing was ordered. Preview again when you are ready. ");
+    }
 
     // Any edit cancels the pending preview: the user must see a fresh
     // preview and confirm that exact cart, whichever brain handles it.

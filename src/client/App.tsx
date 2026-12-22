@@ -68,6 +68,7 @@ function initialScreen(): Screen {
 const TOKEN_KEY = "twg_token";
 const SESSION_KEY = "twg_chat_session";
 const ORDER_KEY = "twg_last_order";
+const PROFILE_KEY = "twg_profile";
 
 /**
  * App shell: owns the session (token + profile), cart, chat transcript
@@ -103,35 +104,51 @@ export function App() {
   const [navOpen, setNavOpen] = useState(false);
   const nextId = useRef(1);
 
-  // S8: a stale bearer token must never leave a blank or silently
-  // reset screen. Recovery drops the dead token/chat session, starts
-  // a fresh guest session, and says so in a visible notice.
+  // S8: a stale bearer token must never leave a blank screen.
+  // Recovery is silent when it works: drop the dead token/chat
+  // session, start a fresh session with the visitor's saved profile
+  // (diet/allergens/city/budget preserved), and let the caller retry.
+  // Only a failed recovery shows a plain retry notice.
   const recoveringRef = useRef(false);
-  const recoverSession = useCallback(async () => {
-    if (recoveringRef.current) return;
+  const recoverSession = useCallback(async (): Promise<string | null> => {
+    if (recoveringRef.current) return null;
     recoveringRef.current = true;
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(SESSION_KEY);
     localStorage.removeItem(ORDER_KEY);
     setOrderId(null);
     setClaspClosed(false);
+    let saved: ProfileData | null = null;
     try {
-      const created = await createSession({ diet: "veg", allergens: [], city: "Chennai", budget: 1000 });
+      saved = JSON.parse(localStorage.getItem(PROFILE_KEY) ?? "null") as ProfileData | null;
+    } catch {
+      saved = null;
+    }
+    try {
+      const created = await createSession(
+        saved
+          ? { diet: saved.diet, allergens: saved.allergens, city: saved.city, budget: saved.budget, name: saved.name, address: saved.address }
+          : { diet: "veg", allergens: [], city: "Chennai", budget: 1000 },
+      );
       localStorage.setItem(TOKEN_KEY, created.token);
       setToken(created.token);
       setProfile(created.profile);
       setCart(await getCart(created.token));
-      setNotice(
-        "Your session expired, so we started a new one. Nothing was ordered. Please check your profile, diet and allergies before ordering.",
-      );
+      return created.token;
     } catch {
       setToken(null);
       setProfile(null);
-      setNotice("Your session expired and we could not start a new one. Nothing was ordered. Please reload.");
+      setNotice("We could not start a new session. Nothing was ordered. Please reload to try again.");
+      return null;
     } finally {
       recoveringRef.current = false;
     }
   }, []);
+
+  // Keep a local profile snapshot so silent recovery can preserve it.
+  useEffect(() => {
+    if (profile) localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+  }, [profile]);
 
   // Session boot: reuse the stored token, else create a guest session.
   // A stored token the server rejects (401) is an expired session and
@@ -173,7 +190,6 @@ export function App() {
   const showError = useCallback(
     (err: unknown) => {
       if (err instanceof ApiError && err.status === 401) {
-        setNotice("Your session expired, so we are starting a new one. Nothing was ordered.");
         void recoverSession();
         return;
       }
@@ -234,8 +250,10 @@ export function App() {
       // opens again on any edit, and stays shut once ordered.
       let sawPreview = false;
       let sawEdit = false;
-      try {
-        const done = await streamChat(token, localStorage.getItem(SESSION_KEY), message, {
+      const attempt = async (useToken: string) => {
+        sawPreview = false;
+        sawEdit = false;
+        const done = await streamChat(useToken, localStorage.getItem(SESSION_KEY), message, {
           onMode: setMode,
           onToolCall: (call) => {
             if (call.name === "preview_order") sawPreview = true;
@@ -256,25 +274,39 @@ export function App() {
         }
         if (done.order_id || sawPreview) setClaspClosed(true);
         else if (sawEdit || /cancelled that preview/.test(done.reply ?? "")) setClaspClosed(false);
-        if (done.session_expired) {
-          setNotice(
-            "Your previous chat session expired, so Genie started a new one. Your cart is unchanged.",
-          );
-        }
+      };
+      try {
+        await attempt(token);
       } catch (err) {
-        patch((m) => ({
-          ...m,
-          text:
-            err instanceof ApiError && err.status === 401
-              ? "Your session expired, so nothing was ordered. We started a new session — please send that again."
-              : "I could not reach the server, so nothing was ordered. Please try again.",
-        }));
-        showError(err);
+        // Stale token: silently start a fresh session with the saved
+        // profile and retry this message once. No expired bubble.
+        if (err instanceof ApiError && err.status === 401) {
+          const fresh = await recoverSession();
+          if (fresh) {
+            patch((m) => ({ ...m, text: "", toolCalls: [] }));
+            try {
+              await attempt(fresh);
+              return;
+            } catch {
+              // fall through to plain retry state
+            }
+          }
+          patch((m) => ({
+            ...m,
+            text: "I could not restart your session, so nothing was ordered. Please reload and try again.",
+          }));
+        } else {
+          patch((m) => ({
+            ...m,
+            text: "I could not reach the server, so nothing was ordered. Please try again.",
+          }));
+          showError(err);
+        }
       } finally {
         setSending(false);
       }
     },
-    [token, sending, showError],
+    [token, sending, showError, recoverSession],
   );
 
   // Live tracking pushed into chat (Phase 5): subscribe to the current
