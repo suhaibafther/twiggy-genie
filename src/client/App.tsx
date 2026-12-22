@@ -127,7 +127,14 @@ export function App() {
     try {
       const created = await createSession(
         saved
-          ? { diet: saved.diet, allergens: saved.allergens, city: saved.city, budget: saved.budget, name: saved.name, address: saved.address }
+          ? {
+              diet: saved.diet,
+              allergens: saved.allergens,
+              city: saved.city,
+              budget: saved.budget,
+              name: saved.name,
+              address: saved.address,
+            }
           : { diet: "veg", allergens: [], city: "Chennai", budget: 1000 },
       );
       localStorage.setItem(TOKEN_KEY, created.token);

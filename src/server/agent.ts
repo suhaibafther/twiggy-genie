@@ -531,6 +531,32 @@ export class GenieAgent {
       };
     }
 
+    // Track/cancel of the session's last order is deterministic in
+    // every mode: the model once claimed no order existed after a
+    // successful place (live test, 22 Dec).
+    if (!pending && /\b(track|where.*order|order status|order eppadi)\b/.test(text)) {
+      if (!session.lastOrderId) {
+        return {
+          alreadyStreamed: false,
+          reply: 'You have no order in this session yet. Add a dish and say "checkout" when ready.',
+        };
+      }
+      const result = await ctx.callTool("track_order", { order_id: session.lastOrderId });
+      return {
+        alreadyStreamed: false,
+        reply: result.ok
+          ? `Order ${session.lastOrderId} is ${(result.result as { status: string }).status.replaceAll("_", " ")}.`
+          : result.error,
+      };
+    }
+    if (!pending && /\bcancel\b.*\border\b|\border\b.*\bcancel\b/.test(text) && session.lastOrderId) {
+      const result = await ctx.callTool("cancel_order", { order_id: session.lastOrderId });
+      return {
+        alreadyStreamed: false,
+        reply: result.ok ? `Order ${session.lastOrderId} is cancelled.` : result.error,
+      };
+    }
+
     return null;
   }
 

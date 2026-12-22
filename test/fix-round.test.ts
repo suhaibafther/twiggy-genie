@@ -108,3 +108,21 @@ test("hero guarantee: allergy term only when the profile has that allergy", () =
     "Your veg diet and milk allergy are checked before anything goes in your cart.",
   );
 });
+
+test("track/cancel after placing is deterministic in every mode", async () => {
+  const { commerce, agent } = setup();
+  const user = (await commerce.createUser({ diet: "veg", allergens: [], city: "Chennai", budget: 5000 }))
+    .user;
+  await commerce.addToCart(user, "D0001");
+  const preview = await agent.handle({ user, message: "checkout" });
+  const placed = await agent.handle({ user, message: "yes", sessionId: preview.sessionId });
+  assert.match(placed.reply, /Order placed/);
+  const tracked = await agent.handle({ user, message: "track my order", sessionId: preview.sessionId });
+  assert.match(tracked.reply, /^Order ord_\w+ is /);
+  const cancelled = await agent.handle({
+    user,
+    message: "cancel my order",
+    sessionId: preview.sessionId,
+  });
+  assert.match(cancelled.reply, /is cancelled/);
+});
