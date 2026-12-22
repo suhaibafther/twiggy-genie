@@ -3061,3 +3061,70 @@ input[type="radio"]:focus-visible {
     white-space: nowrap;
   }
 }
+
+/* Fix round v2 Item 1: sticky filter panel is fully solid (no
+   transparency, no backdrop blur) with a bottom border, so card
+   text never shows through mid-scroll. On phones the filters
+   collapse behind one Filters button opening a bottom sheet. */
+.sticky-filters {
+  background: var(--surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 2px solid var(--border-strong, var(--border));
+}
+.filters-toggle,
+.filters-show {
+  display: none;
+}
+@media (max-width: 640px) {
+  .filters-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    margin-bottom: 12px;
+  }
+  .sticky-filters {
+    display: none;
+  }
+  .sticky-filters.open {
+    display: grid;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    z-index: 45;
+    border-radius: 20px 20px 0 0;
+    border-top: 2px solid var(--border-strong, var(--border));
+    padding: 18px 18px calc(18px + env(safe-area-inset-bottom));
+    box-shadow: var(--shadow-lg);
+    max-height: 80dvh;
+    overflow-y: auto;
+  }
+  .sticky-filters.open label {
+    display: grid;
+    gap: 6px;
+  }
+  .filters-show {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    margin-top: 6px;
+  }
+}
+/* Fix round v2: header solid too, so scrolled card text never
+   shows through it; veg checkbox stays beside its label in sheet. */
+.app-header {
+  background: var(--surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+@media (max-width: 640px) {
+  .sticky-filters.open .check-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+  }
+}

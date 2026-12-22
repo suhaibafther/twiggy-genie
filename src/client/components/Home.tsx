@@ -13,8 +13,8 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getSuggestions, type RestaurantFilters, searchRestaurants } from "../api";
-import type { Profile, Restaurant, Suggestions } from "../types";
 import { guaranteeLine } from "../guarantee";
+import type { Profile, Restaurant, Suggestions } from "../types";
 import { rupees } from "../types";
 import { StarRating } from "./bits";
 import { FoodArt } from "./FoodArt";
@@ -171,6 +171,7 @@ export function Home({
   const [results, setResults] = useState<Restaurant[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reloadKey/profile.city intentionally retrigger search
   useEffect(() => {
@@ -234,7 +235,18 @@ export function Home({
         </button>
       </form>
 
-      <fieldset className="filter-controls sticky-filters">
+      <button
+        type="button"
+        className="secondary-btn filters-toggle"
+        aria-expanded={filtersOpen}
+        aria-controls="home-filters"
+        onClick={() => setFiltersOpen((o) => !o)}
+      >
+        <SlidersHorizontal size={20} strokeWidth={1.75} aria-hidden="true" /> Filters
+        {chips.length > 0 ? ` (${chips.length})` : ""}
+      </button>
+
+      <fieldset id="home-filters" className={`filter-controls sticky-filters${filtersOpen ? " open" : ""}`}>
         <span className="filter-label" aria-hidden="true">
           <SlidersHorizontal size={20} strokeWidth={1.75} /> Filters
         </span>
@@ -291,6 +303,9 @@ export function Home({
           />
           Veg options
         </label>
+        <button type="button" className="primary-btn filters-show" onClick={() => setFiltersOpen(false)}>
+          Show results
+        </button>
       </fieldset>
 
       {chips.length > 0 && (

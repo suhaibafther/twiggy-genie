@@ -8,7 +8,7 @@ const DIET_WORDS: Record<Profile["diet"], string> = {
 };
 
 /** Plain guarantee under the heading (creative task 5), replacing the
- *  "Guardrail-checked ordering" eyebrow: the benefit in sentence
+ *  The old eyebrow label is gone: the benefit in sentence
  *  case, built from the visitor's own diet and allergies. */
 export function guaranteeLine(profile: Profile): string {
   const diet = DIET_WORDS[profile.diet].toLowerCase();

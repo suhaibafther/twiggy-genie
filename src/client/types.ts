@@ -38,6 +38,10 @@ export interface Dish {
   description: string;
   blocked: boolean;
   block_reason: string | null;
+  variant_label?: string | null;
+  prep_minutes?: number | null;
+  rating?: number | null;
+  spice_level?: number | null;
   image_url?: string | null;
 }
 

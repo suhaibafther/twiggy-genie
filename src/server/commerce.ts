@@ -476,6 +476,7 @@ export class Commerce {
       rating: dish.rating ?? null,
       prep_minutes: dish.prepMinutes ?? null,
       jain_friendly: dish.jainFriendly ?? dish.diet === "jain",
+      variant_label: this.variantLabel(dish),
       blocked: reason !== null,
       block_reason: reason,
     };
@@ -581,18 +582,23 @@ export class Commerce {
     return { subtotal, deliveryFee, tax, total: subtotal + deliveryFee + tax };
   }
 
-  /** Label telling same-name dishes in one restaurant apart:
-   *  variant number by dish id, plus prep time/rating when known. */
+  /** Label telling same-name dishes in one restaurant apart, built
+   *  only from fields that actually differ between the siblings
+   *  (prep time, rating, spice, price) so it tells the user what
+   *  they are choosing. Null when the dataset has no difference;
+   *  the unit price beside the name is then the only distinguisher. */
   variantLabel(dish: Dish): string | null {
-    const siblings = (this.dishesByRestaurant.get(dish.restaurantId) ?? [])
-      .filter((d) => d.name === dish.name)
-      .sort((a, b) => a.id.localeCompare(b.id));
+    const siblings = (this.dishesByRestaurant.get(dish.restaurantId) ?? []).filter(
+      (d) => d.name === dish.name,
+    );
     if (siblings.length < 2) return null;
-    const n = siblings.findIndex((d) => d.id === dish.id) + 1;
-    const bits = [`variant ${n}`];
-    if (dish.prepMinutes) bits.push(`${dish.prepMinutes} min prep`);
-    if (dish.rating) bits.push(`${dish.rating}★`);
-    return bits.join(" · ");
+    const differs = (pick: (d: Dish) => number | undefined) => new Set(siblings.map(pick)).size > 1;
+    const bits: string[] = [];
+    if (dish.prepMinutes && differs((d) => d.prepMinutes)) bits.push(`${dish.prepMinutes} min prep`);
+    if (dish.rating && differs((d) => d.rating)) bits.push(`${dish.rating}★`);
+    if (dish.spiceLevel && differs((d) => d.spiceLevel)) bits.push(`spice ${dish.spiceLevel}/5`);
+    if (differs((d) => d.price)) bits.push(`₹${dish.price}`);
+    return bits.length > 0 ? bits.join(" · ") : null;
   }
 
   async viewCart(user: User): Promise<CartView> {

@@ -1312,7 +1312,7 @@ function lineLabel(item: {
   variant_label?: string | null;
   unit_price?: number;
 }): string {
-  const variant = [item.variant_label, item.category, item.unit_price ? `₹${item.unit_price} each` : ""]
+  const variant = [item.variant_label, item.unit_price ? `₹${item.unit_price} each` : ""]
     .filter(Boolean)
     .join(", ");
   return `${item.quantity} × ${item.name}${variant ? ` (${variant})` : ""}`;

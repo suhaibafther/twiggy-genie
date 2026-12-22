@@ -33,8 +33,10 @@ test("cart merge: two Rava Upma ids are two labelled lines; preview total = line
   const cart = await commerce.addToCart(user, "D0431");
   assert.equal(cart.items.length, 2);
   const labels = cart.items.map((i) => i.variant_label);
-  assert.match(labels[0] ?? "", /variant 1/);
-  assert.match(labels[1] ?? "", /variant 2/);
+  // Meaningful labels from real dataset differences (fix round v2):
+  // D0427 is 30 min prep / 3.9 stars, D0431 is 10 min / 4.5 stars.
+  assert.equal(labels[0], "30 min prep · 3.9★");
+  assert.equal(labels[1], "10 min prep · 4.5★");
   assert.notEqual(labels[0], labels[1]);
   const preview = await commerce.previewOrder(user);
   const lineSum = preview.items.reduce((s, i) => s + i.line_total, 0);
@@ -42,8 +44,8 @@ test("cart merge: two Rava Upma ids are two labelled lines; preview total = line
   assert.equal(preview.subtotal, 341 * 3);
   // Chat preview text carries the variant labels too.
   const r = await agent.handle({ user, message: "checkout" });
-  assert.match(r.reply, /Rava Upma \(variant 1/);
-  assert.match(r.reply, /Rava Upma \(variant 2/);
+  assert.match(r.reply, /Rava Upma \(30 min prep/);
+  assert.match(r.reply, /Rava Upma \(10 min prep/);
 });
 
 test("hero guarantee: allergy term only when the profile has that allergy", () => {

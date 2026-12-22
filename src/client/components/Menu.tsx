@@ -153,6 +153,13 @@ export function Menu({
                           <DietMark diet={dish.diet} /> {dish.name}
                         </p>
                         <p className="price">{rupees(dish.price)}</p>
+                        {(dish.variant_label || dish.prep_minutes || dish.rating) && (
+                          <p className="muted small">
+                            {[dish.variant_label, dish.spice_level ? `spice ${dish.spice_level}/5` : null]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
+                        )}
                         <p className="muted small">
                           {dish.allergens.length > 0
                             ? `Contains: ${dish.allergens.join(", ").replaceAll("_", " ")}`
