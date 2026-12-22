@@ -16,15 +16,15 @@ import { CommerceError, type User } from "./types.js";
 
 const evalTokenSchema = z.object({
   diet: z.enum(["veg", "jain", "eggetarian", "nonveg"]),
-  allergens: z.array(z.string()).default([]),
-  city: z.string().min(1),
-  budget: z.number().positive(),
-  name: z.string().optional(),
-  address: z.string().optional(),
+  allergens: z.array(z.string().max(40)).max(20).default([]),
+  city: z.string().trim().min(1).max(60),
+  budget: z.number().positive().max(10_000_000),
+  name: z.string().max(80).optional(),
+  address: z.string().max(200).optional(),
 });
 
 const chatSchema = z.object({
-  message: z.string().min(1),
+  message: z.string().trim().min(1).max(2000),
   session_id: z.string().optional(),
   token: z.string().optional(),
   profile: evalTokenSchema.optional(),
@@ -167,8 +167,12 @@ export function createApp(commerce: Commerce, agent = new GenieAgent(commerce)):
         ...(typeof req.query.cuisine === "string" ? { cuisine: req.query.cuisine } : {}),
         ...(typeof req.query.city === "string" ? { city: req.query.city } : {}),
         ...(req.query.veg_only === "true" ? { vegOnly: true } : {}),
-        ...(req.query.max_price_for_two ? { maxPriceForTwo: Number(req.query.max_price_for_two) } : {}),
-        ...(req.query.min_rating ? { minRating: Number(req.query.min_rating) } : {}),
+        ...(Number.isFinite(Number(req.query.max_price_for_two)) && req.query.max_price_for_two
+          ? { maxPriceForTwo: Number(req.query.max_price_for_two) }
+          : {}),
+        ...(Number.isFinite(Number(req.query.min_rating)) && req.query.min_rating
+          ? { minRating: Number(req.query.min_rating) }
+          : {}),
         ...(req.query.limit ? { limit: Math.min(50, Math.max(1, Number(req.query.limit) || 10)) } : {}),
       }),
     });
@@ -381,9 +385,9 @@ export function createApp(commerce: Commerce, agent = new GenieAgent(commerce)):
   });
 
   const joinSchema = z.object({
-    name: z.string().min(1),
+    name: z.string().trim().min(1).max(80),
     diet: z.enum(["veg", "jain", "eggetarian", "nonveg"]),
-    allergens: z.array(z.string()).default([]),
+    allergens: z.array(z.string().max(40)).max(20).default([]),
   });
 
   app.post("/api/groups/:code/join", async (req, res) => {
@@ -512,6 +516,29 @@ export function createApp(commerce: Commerce, agent = new GenieAgent(commerce)):
         );
     });
   }
+
+  // Unknown API/MCP routes and body-parse failures answer JSON like
+  // every other API error — never Express's HTML stack page.
+  app.use((req, res, next) => {
+    if (req.path.startsWith("/api/") || req.path === "/mcp" || req.path.startsWith("/mcp/")) {
+      res.status(404).json({ error: "Not found.", code: "not_found" });
+      return;
+    }
+    next();
+  });
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    const status =
+      typeof err === "object" && err !== null && "status" in err && typeof err.status === "number"
+        ? err.status
+        : 500;
+    if (status === 413) {
+      res.status(413).json({ error: "Request body too large.", code: "payload_too_large" });
+    } else if (status === 400) {
+      res.status(400).json({ error: "Request body must be valid JSON.", code: "bad_request" });
+    } else {
+      res.status(500).json({ error: "Something went wrong.", code: "internal" });
+    }
+  });
 
   return app;
 }

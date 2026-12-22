@@ -222,7 +222,7 @@ first Connect-page screenshot showed the 8-tool list overlapping at
 the list became stacked rows and the snippet a read-only textarea,
 then the gate re-ran at 0 violations.
 
-Full test suite: **85 tests** (`npm test`), MCP client test
+Full test suite: **94 tests** (`npm test`), MCP client test
 **16/16**, typecheck (server + client), Biome lint, and build all
 pass. See [WALKTHROUGH.md](WALKTHROUGH.md) for the study map.
 

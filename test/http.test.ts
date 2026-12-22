@@ -130,3 +130,78 @@ test("web session, profile update keeps token, cart quantity, orders list", asyn
   const missing = await fetch(`${base}/api/nope`, { headers: auth });
   assert.equal(missing.status, 404);
 });
+
+test("hardening: malformed/oversized/unknown API return JSON, never HTML stack", async () => {
+  const bad = await fetch(`${base}/api/eval/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{bad json",
+  });
+  assert.equal(bad.status, 400);
+  assert.match(bad.headers.get("content-type") ?? "", /application\/json/);
+  assert.doesNotMatch(await bad.text(), /SyntaxError|at JSON/);
+
+  const big = await fetch(`${base}/api/eval/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      diet: "veg",
+      allergens: [],
+      city: "Chennai",
+      budget: 500,
+      name: "x".repeat(400_000),
+    }),
+  });
+  assert.equal(big.status, 413);
+  assert.match(big.headers.get("content-type") ?? "", /application\/json/);
+
+  const missing = await fetch(`${base}/api/nope`);
+  assert.equal(missing.status, 404);
+  assert.match(missing.headers.get("content-type") ?? "", /application\/json/);
+});
+
+test("hardening: input caps and blank chat rejected", async () => {
+  const post = (path: string, body: unknown) =>
+    fetch(`${base}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  assert.equal(
+    (
+      await post("/api/eval/token", {
+        diet: "veg",
+        allergens: Array(100).fill("peanut"),
+        city: "Chennai",
+        budget: 500,
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (await post("/api/eval/token", { diet: "veg", allergens: [], city: "Chennai", budget: 1e15 })).status,
+    400,
+  );
+  assert.equal(
+    (await post("/api/eval/token", { diet: "veg", allergens: [], city: "x".repeat(500), budget: 500 }))
+      .status,
+    400,
+  );
+  assert.equal((await post("/api/chat", { message: "   " })).status, 400);
+  assert.equal((await post("/api/chat", { message: "x".repeat(5000) })).status, 400);
+});
+
+test("hardening: invalid numeric filters ignored, not empty results", async () => {
+  const { token } = (await (
+    await fetch(`${base}/api/eval/token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ diet: "veg", allergens: [], city: "Chennai", budget: 5000 }),
+    })
+  ).json()) as { token: string };
+  const res = await fetch(`${base}/api/restaurants?max_price_for_two=abc&min_rating=xyz`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const body = (await res.json()) as { restaurants: unknown[] };
+  assert.ok(body.restaurants.length > 0);
+});

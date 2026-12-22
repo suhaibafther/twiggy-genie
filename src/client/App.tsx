@@ -61,8 +61,18 @@ function initialScreen(): Screen {
     const known: Screen[] = ["home", "chat", "tracking", "profile", "group", "connect"];
     return known.includes(requested as Screen) ? (requested as Screen) : "notfound";
   }
-  const path = window.location.pathname;
-  return path === "/" || path === "/index.html" ? "home" : "notfound";
+  const path = window.location.pathname.replace(/\/+$/, "") || "/";
+  const byPath: Record<string, Screen> = {
+    "/": "home",
+    "/index.html": "home",
+    "/chat": "chat",
+    "/tracking": "tracking",
+    "/track": "tracking",
+    "/profile": "profile",
+    "/group": "group",
+    "/connect": "connect",
+  };
+  return byPath[path] ?? "notfound";
 }
 
 const TOKEN_KEY = "twg_token";
