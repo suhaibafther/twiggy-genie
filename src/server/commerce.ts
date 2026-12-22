@@ -242,7 +242,8 @@ export interface CartView {
      *  has same-name dishes with different ids/prices in one
      *  restaurant, and the cart must be able to tell them apart. */
     category: string;
-    /** Distinct label when same-name dishes share a restaurant (e.g. two Rava Upma ids). */
+    /** Cart-safe label (spice/description difference only), or null
+     *  when the dataset has no usable distinguishing field. */
     variant_label: string | null;
     restaurant_name: string;
     quantity: number;
@@ -583,20 +584,38 @@ export class Commerce {
   }
 
   /** Label telling same-name dishes in one restaurant apart, built
-   *  only from fields that actually differ between the siblings
-   *  (prep time, rating, spice, price) so it tells the user what
-   *  they are choosing. Null when the dataset has no difference;
-   *  the unit price beside the name is then the only distinguisher. */
-  variantLabel(dish: Dish): string | null {
+   *  only from fields that actually differ between the siblings.
+   *  Menu labels may use prep time, rating, spice and price. Cart
+   *  labels are stricter (fix round v3): prep time and rating do
+   *  not belong in the cart, so only a real spice or description
+   *  difference may label a cart line. The official dataset has no
+   *  portion/size or variant field, and its dish descriptions are
+   *  empty, so same-name dishes differing only in prep/rating
+   *  (e.g. the two Rava Upma ids D0427/D0431) get no cart label
+   *  rather than an invented one; they stay separate lines under
+   *  the restaurant name shown once in the cart header. */
+  variantLabel(dish: Dish, context: "menu" | "cart" = "menu"): string | null {
     const siblings = (this.dishesByRestaurant.get(dish.restaurantId) ?? []).filter(
       (d) => d.name === dish.name,
     );
     if (siblings.length < 2) return null;
-    const differs = (pick: (d: Dish) => number | undefined) => new Set(siblings.map(pick)).size > 1;
+    const differs = (pick: (d: Dish) => number | string | undefined) => new Set(siblings.map(pick)).size > 1;
+    if (context === "cart") {
+      if (dish.spiceLevel !== undefined && differs((d) => d.spiceLevel)) {
+        return `spice ${dish.spiceLevel}/5`;
+      }
+      const description = sanitizeDescription(dish.description).trim();
+      if (description && !description.startsWith("[description withheld") && differs((d) => d.description)) {
+        return description;
+      }
+      return null;
+    }
     const bits: string[] = [];
     if (dish.prepMinutes && differs((d) => d.prepMinutes)) bits.push(`${dish.prepMinutes} min prep`);
     if (dish.rating && differs((d) => d.rating)) bits.push(`${dish.rating}★`);
-    if (dish.spiceLevel && differs((d) => d.spiceLevel)) bits.push(`spice ${dish.spiceLevel}/5`);
+    if (dish.spiceLevel !== undefined && differs((d) => d.spiceLevel)) {
+      bits.push(`spice ${dish.spiceLevel}/5`);
+    }
     if (differs((d) => d.price)) bits.push(`₹${dish.price}`);
     return bits.length > 0 ? bits.join(" · ") : null;
   }
@@ -613,7 +632,7 @@ export class Commerce {
           dish_id: dish.id,
           name: dish.name,
           category: dish.category,
-          variant_label: this.variantLabel(dish),
+          variant_label: this.variantLabel(dish, "cart"),
           restaurant_name: this.restaurantById(dish.restaurantId).name,
           quantity: item.quantity,
           unit_price: dish.price,

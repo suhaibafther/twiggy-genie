@@ -1,14 +1,20 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { cartLineText } from "../src/client/cart-line.js";
 import { guaranteeLine } from "../src/client/guarantee.js";
 import { GenieAgent } from "../src/server/agent.js";
 import { Commerce } from "../src/server/commerce.js";
 import { loadCatalog } from "../src/server/data.js";
 import { MemoryStore } from "../src/server/store.js";
 
-/** Fix round: Masala Junction 18 (R018) has two real "Rava Upma"
+/** Fix rounds: Masala Junction 18 (R018) has two real "Rava Upma"
  *  dishes, D0427 and D0431, both ₹341 — different ids, so two cart
- *  lines, each with a variant label. Same id twice merges. */
+ *  lines. Same id twice merges. Fix round v3: the dataset fields
+ *  for D0427/D0431 differ only in prep_minutes (30/10) and rating
+ *  (3.9/4.5); spice, price, allergens and diet are identical and
+ *  there is no portion/size/variant/description field, so cart
+ *  lines carry no invented label and no prep/rating text. */
 
 function setup() {
   const commerce = new Commerce(loadCatalog(), new MemoryStore(), { orderStepMs: 0 });
@@ -25,27 +31,60 @@ test("cart merge: same dish id twice is one line, quantity 2", async () => {
   assert.equal(cart.items[0]?.quantity, 2);
 });
 
-test("cart merge: two Rava Upma ids are two labelled lines; preview total = lines + fees + tax", async () => {
+test("cart merge: two Rava Upma ids stay two lines, no prep/rating in cart or preview", async () => {
   const { commerce, agent } = setup();
   const user = (await commerce.createUser({ diet: "veg", allergens: [], city: "Chennai", budget: 5000 }))
     .user;
   await commerce.addToCart(user, "D0427", 2);
   const cart = await commerce.addToCart(user, "D0431");
-  assert.equal(cart.items.length, 2);
-  const labels = cart.items.map((i) => i.variant_label);
-  // Meaningful labels from real dataset differences (fix round v2):
-  // D0427 is 30 min prep / 3.9 stars, D0431 is 10 min / 4.5 stars.
-  assert.equal(labels[0], "30 min prep · 3.9★");
-  assert.equal(labels[1], "10 min prep · 4.5★");
-  assert.notEqual(labels[0], labels[1]);
+  assert.equal(cart.items.length, 2, "different ids never merge by name");
+  assert.equal(cart.restaurant_name, "Masala Junction 18", "restaurant named once, in the header");
+  // No usable distinguishing field (only prep/rating differ, and
+  // those are banned from the cart), so no invented label.
+  assert.deepEqual(
+    cart.items.map((i) => i.variant_label),
+    [null, null],
+  );
+  // A cart line shows at most name, label, unit price.
+  for (const item of cart.items) {
+    const text = cartLineText(item);
+    assert.ok(text.length <= 3, `cart line text: ${text.join(" | ")}`);
+    assert.deepEqual(text, ["Rava Upma", "₹341 each"]);
+    assert.doesNotMatch(text.join(" "), /prep|★|Masala|South Indian/);
+  }
   const preview = await commerce.previewOrder(user);
   const lineSum = preview.items.reduce((s, i) => s + i.line_total, 0);
   assert.equal(preview.total, lineSum + preview.delivery_fee + preview.tax);
   assert.equal(preview.subtotal, 341 * 3);
-  // Chat preview text carries the variant labels too.
+  // Chat preview is consistent: quantities and unit price, no prep/rating.
   const r = await agent.handle({ user, message: "checkout" });
-  assert.match(r.reply, /Rava Upma \(30 min prep/);
-  assert.match(r.reply, /Rava Upma \(10 min prep/);
+  assert.match(r.reply, /2 × Rava Upma \(₹341 each\)/);
+  assert.match(r.reply, /1 × Rava Upma \(₹341 each\)/);
+  assert.doesNotMatch(r.reply, /min prep|3\.9★|4\.5★/);
+});
+
+test("cart labels: same-name dishes with different spice get distinct labels", async () => {
+  const { commerce } = setup();
+  // Chaat Hub 1 (R001, Bengaluru): Idli Sambar (Regular) D0013
+  // spice 0 and D0022 spice 1, both ₹286 — a real dataset field.
+  const user = (await commerce.createUser({ diet: "veg", allergens: [], city: "Bengaluru", budget: 5000 }))
+    .user;
+  await commerce.addToCart(user, "D0013");
+  const cart = await commerce.addToCart(user, "D0022");
+  assert.equal(cart.items.length, 2);
+  assert.deepEqual(
+    cart.items.map((i) => i.variant_label),
+    ["spice 0/5", "spice 1/5"],
+  );
+  for (const item of cart.items) assert.ok(cartLineText(item).length <= 3);
+});
+
+test("cart bar clearance: --cart-bar-h drives bar height and content padding", () => {
+  const css = readFileSync(new URL("../src/client/styles.css", import.meta.url), "utf8");
+  assert.match(css, /--cart-bar-h:\s*66px/);
+  assert.match(css, /\.mobile-cart-bar\s*\{\s*min-height:\s*calc\(var\(--cart-bar-h\) - 10px\)/);
+  assert.match(css, /padding-bottom:\s*calc\(var\(--cart-bar-h\) \+ 16px\)/);
+  assert.match(css, /scroll-padding-bottom:\s*calc\(var\(--cart-bar-h\) \+ 16px/);
 });
 
 test("hero guarantee: allergy term only when the profile has that allergy", () => {

@@ -1,4 +1,5 @@
 import { ReceiptText, ShieldCheck, ShoppingBag, Trash2 } from "lucide-react";
+import { cartLineText } from "../cart-line";
 import type { Cart } from "../types";
 import { rupees } from "../types";
 import { Stepper } from "./bits";
@@ -70,9 +71,9 @@ export function CartPanel({
                   variant="thumb"
                 />
                 <span className="cart-item-name">
-                  {item.name}
+                  {cartLineText(item)[0]}
                   <span className="cart-item-variant muted small">
-                    {[item.variant_label, `${rupees(item.unit_price)} each`].filter(Boolean).join(" · ")}
+                    {cartLineText(item).slice(1).join(" · ")}
                   </span>
                 </span>
                 <Stepper

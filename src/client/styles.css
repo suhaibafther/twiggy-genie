@@ -3128,3 +3128,41 @@ input[type="radio"]:focus-visible {
     min-height: 44px;
   }
 }
+
+/* Fix round v3 Item 2: one cart-bar height variable drives both the
+   fixed bar and the clearance under scrollable content, so the bar
+   can never cover the last control (Filters on home, Send in chat,
+   last dish on menu, tracking actions). --cart-bar-h is the bar's
+   full footprint: 56px bar + 10px bottom inset (safe-area added
+   where the inset applies). Content keeps bar height + 16px. */
+:root {
+  --cart-bar-h: 66px;
+}
+@media (max-width: 900px) {
+  html {
+    scroll-padding-bottom: calc(var(--cart-bar-h) + 16px + env(safe-area-inset-bottom));
+  }
+  .mobile-cart-bar {
+    min-height: calc(var(--cart-bar-h) - 10px);
+  }
+  .layout {
+    padding-bottom: calc(var(--cart-bar-h) + 16px);
+  }
+  main {
+    padding-bottom: 0;
+  }
+  .layout-chat {
+    padding-bottom: calc(var(--cart-bar-h) + 16px);
+  }
+  .app-footer {
+    padding-bottom: calc(var(--cart-bar-h) + 16px + env(safe-area-inset-bottom));
+  }
+  .filters-toggle,
+  button,
+  input,
+  select,
+  textarea,
+  a {
+    scroll-margin-bottom: calc(var(--cart-bar-h) + 16px + env(safe-area-inset-bottom));
+  }
+}
