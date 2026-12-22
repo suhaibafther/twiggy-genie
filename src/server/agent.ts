@@ -395,6 +395,14 @@ export class GenieAgent {
    */
   private isDeterministicTurn(ctx: TurnContext): boolean {
     if (MEMORY_INTENT.test(ctx.text) || SUGGEST_INTENT.test(ctx.text)) return true;
+    // Track/cancel of the last order: code, not the model (22 Dec
+    // live test — the model denied the placed order existed).
+    if (
+      /\b(track|where.*order|order status|order eppadi)\b/.test(ctx.text) ||
+      (!ctx.pendingAtTurnStart && /\bcancel\b.*\border\b|\border\b.*\bcancel\b/.test(ctx.text))
+    ) {
+      return true;
+    }
     if (!ctx.pendingAtTurnStart) return false;
     return (
       isClearYes(ctx.text) ||
@@ -534,7 +542,7 @@ export class GenieAgent {
     // Track/cancel of the session's last order is deterministic in
     // every mode: the model once claimed no order existed after a
     // successful place (live test, 22 Dec).
-    if (!pending && /\b(track|where.*order|order status|order eppadi)\b/.test(text)) {
+    if (/\b(track|where.*order|order status|order eppadi)\b/.test(text)) {
       if (!session.lastOrderId) {
         return {
           alreadyStreamed: false,
