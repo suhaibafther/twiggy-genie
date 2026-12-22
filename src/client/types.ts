@@ -50,6 +50,7 @@ export interface CartItem {
   name: string;
   /** Variant/category + restaurant, so same-name lines stay distinct. */
   category?: string;
+  variant_label?: string | null;
   restaurant_name?: string;
   quantity: number;
   unit_price: number;

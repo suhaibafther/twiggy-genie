@@ -242,6 +242,8 @@ export interface CartView {
      *  has same-name dishes with different ids/prices in one
      *  restaurant, and the cart must be able to tell them apart. */
     category: string;
+    /** Distinct label when same-name dishes share a restaurant (e.g. two Rava Upma ids). */
+    variant_label: string | null;
     restaurant_name: string;
     quantity: number;
     unit_price: number;
@@ -579,6 +581,20 @@ export class Commerce {
     return { subtotal, deliveryFee, tax, total: subtotal + deliveryFee + tax };
   }
 
+  /** Label telling same-name dishes in one restaurant apart:
+   *  variant number by dish id, plus prep time/rating when known. */
+  variantLabel(dish: Dish): string | null {
+    const siblings = (this.dishesByRestaurant.get(dish.restaurantId) ?? [])
+      .filter((d) => d.name === dish.name)
+      .sort((a, b) => a.id.localeCompare(b.id));
+    if (siblings.length < 2) return null;
+    const n = siblings.findIndex((d) => d.id === dish.id) + 1;
+    const bits = [`variant ${n}`];
+    if (dish.prepMinutes) bits.push(`${dish.prepMinutes} min prep`);
+    if (dish.rating) bits.push(`${dish.rating}★`);
+    return bits.join(" · ");
+  }
+
   async viewCart(user: User): Promise<CartView> {
     const cart = await this.store.getCart(user.id);
     const t = this.totals(cart);
@@ -591,6 +607,7 @@ export class Commerce {
           dish_id: dish.id,
           name: dish.name,
           category: dish.category,
+          variant_label: this.variantLabel(dish),
           restaurant_name: this.restaurantById(dish.restaurantId).name,
           quantity: item.quantity,
           unit_price: dish.price,

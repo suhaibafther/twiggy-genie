@@ -14,6 +14,7 @@ import {
 import { useEffect, useState } from "react";
 import { getSuggestions, type RestaurantFilters, searchRestaurants } from "../api";
 import type { Profile, Restaurant, Suggestions } from "../types";
+import { guaranteeLine } from "../guarantee";
 import { rupees } from "../types";
 import { StarRating } from "./bits";
 import { FoodArt } from "./FoodArt";
@@ -65,21 +66,6 @@ function openingLine(profile: Profile, now: Date): string {
   ];
   const sealText = seals.join(", ");
   return `${greeting}, ${profile.city}. ${sealText.charAt(0).toUpperCase()}${sealText.slice(1)}, here is what is ready near you.`;
-}
-
-/** Plain guarantee under the heading (creative task 5), replacing the
- *  "Guardrail-checked ordering" eyebrow: the benefit in sentence
- *  case, built from the visitor's own diet and allergies. */
-function guaranteeLine(profile: Profile): string {
-  const diet = DIET_WORDS[profile.diet].toLowerCase();
-  if (profile.allergens.length === 0) {
-    return `Your ${diet} diet is checked before anything goes in your cart.`;
-  }
-  const names = profile.allergens.map(allergenWord);
-  const list =
-    names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  const noun = names.length === 1 ? "allergy" : "allergies";
-  return `Your ${diet} diet and ${list} ${noun} are checked before anything goes in your cart.`;
 }
 
 /** Hero tiffin (creative tasks 0 + 2): one large steel tiffin beside

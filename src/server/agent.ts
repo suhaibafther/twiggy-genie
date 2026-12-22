@@ -792,7 +792,7 @@ export class GenieAgent {
     } else if (cart.items.length > 0) {
       reply =
         `I already updated your cart before the AI assistant became unavailable: ` +
-        `${cart.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")} from ${cart.restaurant_name}. ` +
+        `${cart.items.map((i) => lineLabel(i)).join(", ")} from ${cart.restaurant_name}. ` +
         `Total ₹${cart.total}. Say "checkout" to preview your order.`;
     } else {
       reply = "Nothing was ordered. Tell me a dish and I'll add it.";
@@ -915,7 +915,7 @@ export class GenieAgent {
           cart.items.length === 0
             ? 'Your cart is empty. Tell me a dish, like "add masala dosa".'
             : `Your cart from ${cart.restaurant_name}: ${cart.items
-                .map((i) => `${i.quantity} × ${i.name}`)
+                .map((i) => lineLabel(i))
                 .join(", ")}. Total ₹${cart.total} including fees and tax. Say "checkout" to preview.`,
         );
       }
@@ -1094,7 +1094,7 @@ export class GenieAgent {
         return cart.items.length === 0
           ? 'Your cart is empty. Try "masala dosa add karo".'
           : `Your cart from ${cart.restaurant_name}: ${cart.items
-              .map((i) => `${i.quantity} × ${i.name}`)
+              .map((i) => lineLabel(i))
               .join(
                 ", ",
               )}. Total ₹${cart.total} including fees and tax. Say "order confirm karo" to preview.`;
@@ -1305,8 +1305,14 @@ function trimHistory(history: Record<string, unknown>[]): Record<string, unknown
 
 /** One preview line with its variant, so same-name dishes with
  *  different ids/prices stay tellable apart before a yes. */
-function lineLabel(item: { quantity: number; name: string; category?: string; unit_price?: number }): string {
-  const variant = [item.category, item.unit_price ? `₹${item.unit_price} each` : ""]
+function lineLabel(item: {
+  quantity: number;
+  name: string;
+  category?: string;
+  variant_label?: string | null;
+  unit_price?: number;
+}): string {
+  const variant = [item.variant_label, item.category, item.unit_price ? `₹${item.unit_price} each` : ""]
     .filter(Boolean)
     .join(", ");
   return `${item.quantity} × ${item.name}${variant ? ` (${variant})` : ""}`;

@@ -72,7 +72,12 @@ export function CartPanel({
                 <span className="cart-item-name">
                   {item.name}
                   <span className="cart-item-variant muted small">
-                    {[item.category, item.restaurant_name, `${rupees(item.unit_price)} each`]
+                    {[
+                      item.variant_label,
+                      item.category,
+                      item.restaurant_name,
+                      `${rupees(item.unit_price)} each`,
+                    ]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
