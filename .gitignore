@@ -6,3 +6,28 @@ dist/
 # Screenshots are generated locally (npm run screenshots after
 # npm run build); binary files stay out of the repo.
 docs/screenshots/
+
+docs/design/before/
+
+docs/design/after-2-logo/
+docs/design/logo-preview.png
+
+docs/design/after-3-icons/
+
+docs/design/after-4-buttons/
+
+docs/design/after-5-colour/
+
+docs/design/after-6-type/
+docs/design/after-7-motion/
+
+docs/design/after-8-verify/
+docs/design/creative-before/
+docs/design/creative-task0/
+
+docs/design/creative-foodart-contact.png
+docs/design/creative-task67/
+docs/design/creative-genie/
+docs/design/creative-after/
+docs/design/final-before/
+docs/design/final-phase2/

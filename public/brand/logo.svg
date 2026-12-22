@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="Twiggy Genie">
+  <title>Twiggy Genie</title>
+  <!--
+    Twiggy Genie logo mark (Prompt 2, 22 Dec 2026): a steel tiffin
+    carrier (handle, three tiers, centre clasp) with a leaf sprouting
+    from the top tier. Single colour: leaf #0B5D43 (palette token
+    leaf token). The wordmark "Twiggy Genie" is set in ink #0E1F1A
+    (ink token) in Anek next to this mark in the header; it is not baked
+    into the SVG so it stays crisp and selectable. Bold silhouette
+    with 2-unit gaps so it still reads at 16 px. This file is the
+    single source mark: the header <img> and public/favicon.svg
+    (same paths on a cream tile) both come from it. Regenerate the
+    PNG fallbacks with: node scripts/brand-png.mjs
+  -->
+  <g fill="#0B5D43">
+    <!-- handle -->
+    <path d="M13 17 Q22 5 31 17" fill="none" stroke="#0B5D43" stroke-width="4" stroke-linecap="round"/>
+    <!-- leaf -->
+    <path d="M32 16 C32 8.5 37 4 44 4 C44 11.5 39.5 16 32 16 Z"/>
+    <!-- three steel tiers -->
+    <rect x="6" y="18" width="32" height="7.5" rx="3.75"/>
+    <rect x="6" y="27.5" width="32" height="7.5" rx="3.75"/>
+    <rect x="6" y="37" width="32" height="7.5" rx="3.75"/>
+    <!-- centre clasp -->
+    <rect x="20" y="16.5" width="4" height="27" rx="2"/>
+  </g>
+</svg>

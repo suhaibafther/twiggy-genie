@@ -1,4 +1,4 @@
-import { Minus, Plus, Search, SearchX, ShoppingBag, UserPlus, Users } from "lucide-react";
+import { Minus, Plus, Search, SearchX, ShoppingBag, TriangleAlert, UserPlus, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
   addGroupItem,
@@ -83,9 +83,6 @@ export function Group({
 
   return (
     <div className="screen">
-      <p className="eyebrow">
-        <Users size={15} aria-hidden="true" /> Shared-link ordering
-      </p>
       <h1>Group order</h1>
       <p className="hero-sub">
         One shared cart, checked against everyone's diet and allergens. The host shares a link, guests join
@@ -94,7 +91,9 @@ export function Group({
 
       {error && (
         <div className="notice" role="alert">
-          <p>{error}</p>
+          <p>
+            <TriangleAlert size={16} strokeWidth={1.75} aria-hidden="true" /> {error}
+          </p>
           <button type="button" className="text-btn" onClick={() => setError(null)}>
             Dismiss
           </button>
@@ -198,7 +197,7 @@ export function Group({
               }}
             >
               <h2 className="icon-title">
-                <UserPlus size={20} aria-hidden="true" /> Join this group
+                <UserPlus size={20} strokeWidth={1.75} aria-hidden="true" /> Join this group
               </h2>
               <label>
                 Your name
@@ -239,20 +238,26 @@ export function Group({
                   ))}
                 </div>
               </fieldset>
-              <button type="submit" className="primary-btn" disabled={busy || !joinName.trim()}>
-                <UserPlus size={17} aria-hidden="true" /> Join group
+              <button
+                type="submit"
+                className="primary-btn"
+                disabled={busy || !joinName.trim()}
+                title={!joinName.trim() ? "Enter your name to join" : undefined}
+              >
+                <UserPlus size={20} strokeWidth={1.75} aria-hidden="true" /> Join group
               </button>
+              {!joinName.trim() && <p className="btn-hint">Enter your name above to join.</p>}
             </form>
           )}
 
           <section className="memory-box" aria-label="Shared cart">
             <h2 className="icon-title">
-              <ShoppingBag size={20} aria-hidden="true" /> Shared cart
+              <ShoppingBag size={24} strokeWidth={1.75} aria-hidden="true" /> Shared cart
               {group.restaurant_name ? ` · ${group.restaurant_name}` : ""}
             </h2>
             {group.items.length === 0 ? (
               <div className="empty-note cart-empty">
-                <ShoppingBag size={30} strokeWidth={1.8} aria-hidden="true" />
+                <ShoppingBag size={30} strokeWidth={1.75} aria-hidden="true" />
                 <p>Nothing added yet. Search a dish below and it lands in the shared cart.</p>
               </div>
             ) : (
@@ -268,6 +273,13 @@ export function Group({
                         type="button"
                         aria-label={`Remove one ${item.name}`}
                         disabled={busy || group.status !== "open" || !isMember}
+                        title={
+                          group.status !== "open"
+                            ? "This group order is closed"
+                            : !isMember
+                              ? "Join the group to change quantities"
+                              : undefined
+                        }
                         onClick={() =>
                           void act(async () =>
                             setGroup(
@@ -282,13 +294,20 @@ export function Group({
                           )
                         }
                       >
-                        <Minus size={17} aria-hidden="true" />
+                        <Minus size={16} strokeWidth={1.75} aria-hidden="true" />
                       </button>
                       <span className="stepper-qty">{item.quantity}</span>
                       <button
                         type="button"
                         aria-label={`Add one more ${item.name}`}
                         disabled={busy || group.status !== "open" || !isMember}
+                        title={
+                          group.status !== "open"
+                            ? "This group order is closed"
+                            : !isMember
+                              ? "Join the group to change quantities"
+                              : undefined
+                        }
                         onClick={() =>
                           void act(async () =>
                             setGroup(
@@ -303,7 +322,7 @@ export function Group({
                           )
                         }
                       >
-                        <Plus size={17} aria-hidden="true" />
+                        <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
                       </button>
                     </span>
                     <span className="price">{rupees(item.line_total)}</span>
@@ -397,6 +416,7 @@ export function Group({
                   type="button"
                   className="primary-btn"
                   disabled={busy || group.items.length === 0}
+                  title={group.items.length === 0 ? "Add a dish first" : undefined}
                   onClick={() =>
                     void act(async () => {
                       const result = await previewGroup(token, group.code);
@@ -407,6 +427,7 @@ export function Group({
                 >
                   Preview group order
                 </button>
+                {group.items.length === 0 && <p className="btn-hint">Add a dish to the shared cart first.</p>}
               </>
             )}
           </section>
@@ -438,12 +459,12 @@ export function Group({
                   autoComplete="off"
                 />
                 <button type="submit" className="secondary-btn">
-                  <Search size={16} aria-hidden="true" /> Search
+                  <Search size={20} strokeWidth={1.75} aria-hidden="true" /> Search
                 </button>
               </form>
               {dishSearched && dishResults.length === 0 && (
                 <div className="empty-note cart-empty" role="status">
-                  <SearchX size={30} strokeWidth={1.8} aria-hidden="true" />
+                  <SearchX size={30} strokeWidth={1.75} aria-hidden="true" />
                   <p>No dishes match that search. Try a shorter name, like dosa or biryani.</p>
                 </div>
               )}
@@ -478,7 +499,7 @@ export function Group({
                         )
                       }
                     >
-                      <Plus size={16} aria-hidden="true" /> Add
+                      <Plus size={16} strokeWidth={1.75} aria-hidden="true" /> Add
                     </button>
                   </li>
                 ))}

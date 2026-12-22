@@ -93,106 +93,115 @@ interface Palette {
 }
 
 /** Palettes stay inside the house system (deep green / leaf / cream /
- *  copper / amber) while letting each cuisine read at a glance. */
+ *  copper / amber / beet / turmeric) while each cuisine gets its own
+ *  background hue, so the 12 read apart at 36-46px thumb size, not
+ *  just at card size (creative task 3). Mapping: amberCream = South
+ *  Indian (gold), saffron = biryani (burnt orange), spiced = North
+ *  Indian curry (chilli red), grill = tandoor/kebab (charcoal),
+ *  redTeal = Chinese (teal, red food), tomatoBasil = Italian (deep
+ *  green, tomato food), ocean = seafood (navy), berry = desserts
+ *  (beet magenta), wheat = breads/bakery (pale wheat, the one light
+ *  ground), brew = coffee/tea (coffee brown), cool = cold drinks
+ *  (aqua), leaf = salads/continental (bright leaf green). */
 const PALETTES: Record<FoodPaletteKey, Palette> = {
   amberCream: {
-    bg: ["#8A5A12", "#5C3A08"],
+    bg: ["#C98A12", "#96660B"],
     glow: "#F0B429",
     plate: ["#FFFDF6", "#F3E7CB"],
-    plateEdge: "#D9C08A",
+    plateEdge: "#B97A0A",
     well: "#FBF3DE",
     food: ["#F6C453", "#D98E1B"],
     accent: "#9E174E",
     garnish: "#FFF6DE",
     herb: "#0B5D43",
     icon: "#5C3A08",
-    pattern: "#F6C453",
+    pattern: "#FFE9B8",
   },
   saffron: {
-    bg: ["#7A2E0E", "#4A1B06"],
+    bg: ["#C2510F", "#8A3408"],
     glow: "#F59E0B",
     plate: ["#FFFDF6", "#F5E3C8"],
-    plateEdge: "#D9A45B",
+    plateEdge: "#C97A2B",
     well: "#FBEED3",
     food: ["#F59E0B", "#B45309"],
-    accent: "#9E174E",
+    accent: "#0B5D43",
     garnish: "#FFE9B8",
     herb: "#14532D",
     icon: "#FFF7E0",
-    pattern: "#FBBF24",
+    pattern: "#FFD9A8",
   },
   spiced: {
-    bg: ["#6D1F12", "#3F1008"],
+    bg: ["#B3261E", "#7A140E"],
     glow: "#E0651F",
     plate: ["#FFFDF6", "#F3E2D3"],
-    plateEdge: "#C98B5E",
+    plateEdge: "#C2542B",
     well: "#FAEBDD",
     food: ["#E0651F", "#9A3412"],
     accent: "#F0B429",
     garnish: "#FFE3C2",
     herb: "#0B5D43",
     icon: "#FFF3E4",
-    pattern: "#F0B429",
+    pattern: "#FFC9A3",
   },
   grill: {
-    bg: ["#4A1F16", "#2A110B"],
+    bg: ["#2A1A10", "#140B06"],
     glow: "#E0651F",
     plate: ["#FFFDF6", "#EFE0D2"],
-    plateEdge: "#B98A6B",
+    plateEdge: "#8A5A3B",
     well: "#F7E9DC",
-    food: ["#C2542B", "#7C2D12"],
+    food: ["#D96C3D", "#8A3A16"],
     accent: "#F0B429",
     garnish: "#FFD9A8",
     herb: "#2F7D4F",
     icon: "#FFEEDD",
-    pattern: "#F0B429",
+    pattern: "#E8A87C",
   },
   redTeal: {
-    bg: ["#0B4F4A", "#06302C"],
+    bg: ["#0E7A6E", "#063F38"],
     glow: "#2DD4BF",
     plate: ["#FFFDF6", "#E4EFEA"],
-    plateEdge: "#9FC4B8",
+    plateEdge: "#2E8C7E",
     well: "#EFF6F1",
-    food: ["#D64541", "#8F1D1D"],
+    food: ["#E0483E", "#9A1F1F"],
     accent: "#F0B429",
     garnish: "#FFE1C9",
     herb: "#0F766E",
     icon: "#FFF1E6",
-    pattern: "#5EEAD4",
+    pattern: "#8FE8D8",
   },
   tomatoBasil: {
-    bg: ["#5E2413", "#381408"],
+    bg: ["#0F4426", "#072E1B"],
     glow: "#E4572E",
     plate: ["#FFFDF6", "#F1E6D2"],
-    plateEdge: "#C9A877",
+    plateEdge: "#2F7D4F",
     well: "#FAF0DC",
     food: ["#E4572E", "#9A2A12"],
     accent: "#F6C453",
     garnish: "#FFE9C9",
     herb: "#1E7A46",
     icon: "#FFF4E0",
-    pattern: "#F6C453",
+    pattern: "#A8D8B0",
   },
   ocean: {
-    bg: ["#0B3D5C", "#062238"],
+    bg: ["#14507E", "#0B3355"],
     glow: "#38BDF8",
     plate: ["#FFFFFF", "#DCEBF2"],
-    plateEdge: "#93B8CC",
+    plateEdge: "#4E84A8",
     well: "#EAF3F8",
-    food: ["#2E86AB", "#14506E"],
+    food: ["#3E9BC4", "#1B5E80"],
     accent: "#F0B429",
     garnish: "#D8F1FF",
     herb: "#0B5D43",
     icon: "#EAF7FF",
-    pattern: "#7DD3FC",
+    pattern: "#9AD4F2",
   },
   berry: {
-    bg: ["#5E1230", "#38091C"],
-    glow: "#E84E8A",
+    bg: ["#B01E5A", "#7D113D"],
+    glow: "#F06A9B",
     plate: ["#FFFDF8", "#F6E3EA"],
-    plateEdge: "#D8A7BC",
+    plateEdge: "#C25A86",
     well: "#FBEDF2",
-    food: ["#C2185B", "#7D113D"],
+    food: ["#D63D7A", "#9E174E"],
     accent: "#F6C453",
     garnish: "#FFD6E7",
     herb: "#2F7D4F",
@@ -200,25 +209,25 @@ const PALETTES: Record<FoodPaletteKey, Palette> = {
     pattern: "#F9A8C9",
   },
   wheat: {
-    bg: ["#7A4A16", "#4A2A08"],
-    glow: "#F0B429",
+    bg: ["#E3C078", "#C79A3E"],
+    glow: "#FFF0CE",
     plate: ["#FFFDF6", "#F2E4C4"],
-    plateEdge: "#D3B078",
+    plateEdge: "#96660B",
     well: "#FAF0D8",
-    food: ["#E3A63C", "#A96A14"],
+    food: ["#C98A3B", "#96660B"],
     accent: "#9E174E",
     garnish: "#FFF0CE",
     herb: "#0B5D43",
-    icon: "#FFF6DE",
-    pattern: "#F6C453",
+    icon: "#4A2A08",
+    pattern: "#8A5A12",
   },
   brew: {
-    bg: ["#4A2C17", "#2C1A0C"],
+    bg: ["#7A4E22", "#4E2E12"],
     glow: "#D99A4E",
     plate: ["#FFFDF6", "#EDDFC9"],
-    plateEdge: "#BE9A6E",
+    plateEdge: "#A97A4A",
     well: "#F6ECDA",
-    food: ["#A9713B", "#6B3F1D"],
+    food: ["#B9834E", "#7A4E22"],
     accent: "#F0B429",
     garnish: "#F3DDBB",
     herb: "#0B5D43",
@@ -226,30 +235,30 @@ const PALETTES: Record<FoodPaletteKey, Palette> = {
     pattern: "#E3B877",
   },
   cool: {
-    bg: ["#0E4A5E", "#072E3B"],
-    glow: "#22D3EE",
+    bg: ["#17A8BC", "#0A6B7A"],
+    glow: "#67E8F9",
     plate: ["#FFFFFF", "#DDEEF0"],
-    plateEdge: "#94BEC4",
+    plateEdge: "#3E9CA8",
     well: "#EAF4F5",
-    food: ["#1B9AAA", "#0E6B7A"],
+    food: ["#2EC4C6", "#12808A"],
     accent: "#F6C453",
     garnish: "#D9F7FA",
     herb: "#0B5D43",
     icon: "#EAFBFD",
-    pattern: "#67E8F9",
+    pattern: "#B8F1F5",
   },
   leaf: {
-    bg: ["#0B5D43", "#073B2C"],
-    glow: "#34D399",
+    bg: ["#359A57", "#20703C"],
+    glow: "#7ED492",
     plate: ["#FFFDF6", "#E6EFE3"],
-    plateEdge: "#A8C4AC",
+    plateEdge: "#57A86E",
     well: "#F0F5E9",
-    food: ["#2F9E63", "#14663E"],
+    food: ["#57B96E", "#2E7D46"],
     accent: "#F0B429",
     garnish: "#E4F5D8",
     herb: "#0B3D2A",
     icon: "#F2FBEC",
-    pattern: "#F0B429",
+    pattern: "#CDEBCB",
   },
 };
 
@@ -661,7 +670,7 @@ export function foodArtFor(
   return {
     palette: rule?.palette ?? "leaf",
     icon: rule?.icon ?? "UtensilsCrossed",
-    hueShift: (hash % 17) - 8,
+    hueShift: (hash % 9) - 4,
     rotation: ((hash >>> 5) % 13) - 6,
     // "Cold coffee" / "iced tea" must not steam, whatever the rule says.
     hot: /\b(cold|iced|chilled)\b/.test(normalize(name)) ? false : (rule?.hot ?? true),
@@ -683,7 +692,7 @@ function speckles(seedText: string, count: number, radius: number, cx: number, c
       key: `sp-${i}-${Math.round(dist * 10)}`,
       x: cx + Math.cos(angle) * dist,
       y: cy + Math.sin(angle) * dist * 0.92,
-      r: 1.1 + next() * 1.9,
+      r: 1.4 + next() * 2.2,
       herb: next() > 0.55,
       tilt: Math.round(next() * 160 - 80),
     };
@@ -703,7 +712,7 @@ export interface FoodArtProps {
   className?: string;
 }
 
-const ICON_SIZE: Record<FoodArtVariant, number> = { card: 46, row: 36, thumb: 22 };
+const ICON_SIZE: Record<FoodArtVariant, number> = { card: 46, row: 36, thumb: 24 };
 
 export function FoodArt({
   name,
@@ -722,7 +731,7 @@ export function FoodArt({
   const Icon = ICONS[spec.icon] ?? UtensilsCrossed;
   const garnish = speckles(
     `${seed ?? name}|${spec.palette}`,
-    variant === "thumb" ? 7 : 13,
+    variant === "thumb" ? 9 : 13,
     spec.motif === "bowl" ? 15 : 20,
     60,
     spec.motif === "bowl" ? 57 : 66,
@@ -788,13 +797,13 @@ export function FoodArt({
         <rect width="120" height="120" fill={`url(#fa-bg-${uid})`} />
         <rect width="120" height="120" fill={`url(#fa-glow-${uid})`} />
         {/* corner arcs + dot ring: quiet pattern, rotated per item */}
-        <g fill="none" stroke={palette.pattern} strokeOpacity="0.35">
+        <g fill="none" stroke={palette.pattern} strokeOpacity="0.5">
           <circle cx="118" cy="-4" r="26" strokeWidth="1.6" strokeDasharray="3 5" />
           <circle cx="118" cy="-4" r="38" strokeWidth="1.4" strokeDasharray="3 6" />
           <circle cx="2" cy="122" r="30" strokeWidth="1.4" strokeDasharray="3 6" />
         </g>
         {ringDots.map((d) => (
-          <circle key={d.key} cx={d.x} cy={d.y} r="1.7" fill={palette.pattern} fillOpacity="0.55" />
+          <circle key={d.key} cx={d.x} cy={d.y} r="2" fill={palette.pattern} fillOpacity="0.7" />
         ))}
 
         {spec.hot && (
@@ -817,7 +826,7 @@ export function FoodArt({
         <circle
           cx="60"
           cy="64"
-          r="43"
+          r="40.5"
           fill={`url(#fa-plate-${uid})`}
           stroke={palette.plateEdge}
           strokeWidth="1.6"
@@ -825,22 +834,22 @@ export function FoodArt({
         <circle
           cx="60"
           cy="64"
-          r="38.5"
+          r="36"
           fill="none"
           stroke={palette.accent}
-          strokeOpacity="0.5"
-          strokeWidth="1.6"
+          strokeOpacity="0.85"
+          strokeWidth="3"
         />
         <circle
           cx="60"
           cy="64"
-          r="34"
+          r="32"
           fill={palette.well}
           stroke={palette.plateEdge}
           strokeOpacity="0.55"
           strokeWidth="1"
         />
-        <circle cx="60" cy="64" r="32.5" fill="none" stroke="#3A2A14" strokeOpacity="0.14" strokeWidth="5" />
+        <circle cx="60" cy="64" r="30.5" fill="none" stroke="#3A2A14" strokeOpacity="0.14" strokeWidth="5" />
         <path
           d="M30 42 A38 38 0 0 1 58 27"
           fill="none"
@@ -852,7 +861,7 @@ export function FoodArt({
 
         {spec.motif === "bowl" && (
           <g>
-            <ellipse cx="60" cy="58" rx="29" ry="10" fill={`url(#fa-food-${uid})`} />
+            <ellipse cx="60" cy="58" rx="30" ry="10.5" fill={`url(#fa-food-${uid})`} />
             <path d="M31 58 A29 26 0 0 0 89 58 Z" fill={palette.food[1]} fillOpacity="0.92" />
             <path
               d="M31 58 A29 26 0 0 0 89 58"
@@ -867,7 +876,7 @@ export function FoodArt({
         {spec.motif === "fold" && (
           <g transform={`rotate(${spec.rotation - 7} 60 66)`}>
             <path
-              d="M60 34 L88 88 Q60 98 32 88 Z"
+              d="M60 32 L90 90 Q60 100 30 90 Z"
               fill={`url(#fa-food-${uid})`}
               stroke={palette.food[1]}
               strokeOpacity="0.5"
@@ -894,13 +903,13 @@ export function FoodArt({
         )}
         {spec.motif === "discs" && (
           <g>
-            <circle cx="46" cy="76" r="16" fill={`url(#fa-food-${uid})`} fillOpacity="0.88" />
-            <circle cx="74" cy="76" r="16" fill={`url(#fa-food-${uid})`} fillOpacity="0.94" />
-            <circle cx="60" cy="56" r="17" fill={`url(#fa-food-${uid})`} />
+            <circle cx="45" cy="77" r="17" fill={`url(#fa-food-${uid})`} fillOpacity="0.88" />
+            <circle cx="75" cy="77" r="17" fill={`url(#fa-food-${uid})`} fillOpacity="0.94" />
+            <circle cx="60" cy="55" r="18" fill={`url(#fa-food-${uid})`} />
             <circle
               cx="60"
-              cy="56"
-              r="17"
+              cy="55"
+              r="18"
               fill="none"
               stroke="#FFFFFF"
               strokeOpacity="0.35"
@@ -913,7 +922,7 @@ export function FoodArt({
             {scallops.map((s) => (
               <circle key={s.key} cx={s.x} cy={s.y} r="9.5" fill={palette.food[0]} fillOpacity="0.55" />
             ))}
-            <circle cx="60" cy="66" r="27" fill={`url(#fa-food-${uid})`} />
+            <circle cx="60" cy="66" r="28.5" fill={`url(#fa-food-${uid})`} />
             <ellipse
               cx="49"
               cy="53"
@@ -946,7 +955,7 @@ export function FoodArt({
         <circle cx="37" cy="88" r="2.4" fill={palette.accent} fillOpacity="0.85" />
       </svg>
       <span className="food-art-icon" style={{ color: palette.icon }}>
-        <Icon size={ICON_SIZE[variant]} strokeWidth={1.7} aria-hidden="true" />
+        <Icon size={ICON_SIZE[variant]} strokeWidth={1.75} aria-hidden="true" />
       </span>
     </span>
   );

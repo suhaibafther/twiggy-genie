@@ -6,9 +6,16 @@
  * 6.61:1 / on steel 6.13:1, chilli on surface 6.54:1 / on steel
  * 6.06:1, ink on turmeric 8.92:1, white on leaf/beet/chilli
  * 6.49/6.61/6.54:1, muted ink-tint #3E524D on steel 7.73:1 and on
- * surface 8.34:1. Every text pair passes AA (4.5:1); turmeric is
- * only ever paired with ink text, chilli only for blocks/errors.
- * Type scale: 13/15/17/21/28/36 only. Spacing: 4px grid.
+ * surface 8.34:1. Every text pair passes AA (4.5:1). Colour
+ * roles (prompt 5): beet = main action only (.primary-btn, chat
+ * "Yes"); leaf = veg/safe/success only (plus the prompt-4 focus
+ * ring); chilli = blocks/errors only, always icon + text;
+ * turmeric = background only, always with ink text. No UI
+ * gradients; FoodArt plate art is illustration and keeps its
+ * internal cuisine colours. See docs/design/COLOUR.md.
+ * Type scale: 13/15/17/21/28/36 only (prompt 6; body 15/1.5,
+ * no monospace, no uppercase tracked labels; see
+ * docs/design/TYPE.md). Spacing: 4px grid.
  * Radius: 6 inputs, 12 cards, 20 sheets.
  */
 
@@ -80,14 +87,8 @@ select {
   color: inherit;
 }
 a {
-  color: var(--leaf);
+  color: var(--deep);
   font-weight: 600;
-}
-
-:focus-visible {
-  outline: 3px solid var(--beet);
-  outline-offset: 2px;
-  border-radius: 6px;
 }
 
 .sr-only {
@@ -106,7 +107,7 @@ a {
   background: var(--surface);
   padding: 12px 16px;
   border-radius: 6px;
-  transition: transform 140ms ease;
+  transition: transform 140ms ease-out;
 }
 .skip-link:focus {
   top: 12px;
@@ -123,60 +124,112 @@ a {
   font-size: 13px;
 }
 
-/* ---------- buttons ---------- */
+/* ---------- buttons (single definition; prompt 4 merge) ----------
+   Five states for every button: default, hover, pressed
+   (scale 0.98, 100 ms), disabled (reason shown nearby in the
+   component), focus-visible (2 px leaf ring, 2 px offset,
+   defined once near the end of this file). Min target 44x44. */
 .primary-btn,
 .secondary-btn,
 .danger-btn,
 .add-btn {
   min-height: 44px;
+  min-width: 44px;
   padding: 10px 20px;
-  border-radius: 6px;
-  font-weight: 700;
+  border-radius: 12px;
+  font-weight: 720;
+  letter-spacing: 0.005em;
   cursor: pointer;
   border: 2px solid transparent;
-  transition:
-    transform 130ms ease,
-    opacity 130ms ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: transform 100ms ease-out;
 }
 .primary-btn {
   background: var(--beet);
   color: #fff;
+  box-shadow: 0 8px 20px rgba(158, 23, 78, 0.28);
+  border: none;
+}
+.primary-btn:hover:not(:disabled) {
+  box-shadow: 0 12px 26px rgba(158, 23, 78, 0.36);
+  transform: translateY(-1px);
 }
 .secondary-btn {
   background: var(--surface);
-  color: var(--leaf);
-  border-color: var(--leaf);
+  color: var(--deep);
+  border: 1.5px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+.secondary-btn:hover:not(:disabled) {
+  border-color: var(--deep);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
 }
 .danger-btn {
   background: var(--surface);
-  color: var(--chilli);
-  border-color: var(--chilli);
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+}
+.danger-btn:hover:not(:disabled) {
+  background: var(--steel);
+  transform: translateY(-1px);
 }
 .add-btn {
   background: var(--surface);
-  color: var(--beet);
-  border-color: var(--beet);
+  color: var(--deep);
+  border: 1.5px solid var(--deep);
   min-width: 76px;
+  box-shadow: var(--shadow-sm);
 }
-.primary-btn:active,
-.secondary-btn:active,
-.add-btn:active,
-.danger-btn:active {
-  transform: scale(0.97);
+.add-btn:hover:not(:disabled) {
+  background: var(--steel);
+  transform: translateY(-1px);
+}
+.primary-btn:active:not(:disabled),
+.secondary-btn:active:not(:disabled),
+.add-btn:active:not(:disabled),
+.danger-btn:active:not(:disabled),
+.text-btn:active:not(:disabled),
+.nav-btn:active,
+.ask-genie:active,
+.diet-chip:active,
+.wordmark:active,
+.chip:active:not(:disabled),
+.starter-chip:active:not(:disabled),
+.stepper button:active:not(:disabled) {
+  transform: scale(0.98);
+  transition-duration: 100ms;
 }
 button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+  box-shadow: none;
+}
+.btn-hint {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 6px 0 0;
 }
 .text-btn {
   background: none;
   border: none;
-  color: var(--leaf);
+  color: var(--deep);
   font-weight: 700;
   cursor: pointer;
   min-height: 44px;
+  min-width: 44px;
   padding: 8px 4px;
   text-decoration: underline;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: transform 100ms ease-out;
+}
+.text-btn:hover:not(:disabled) {
+  color: var(--ink);
 }
 .stepper {
   border: none;
@@ -184,25 +237,30 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: var(--leaf);
+  background: var(--deep);
   color: #fff;
-  border-radius: 6px;
-  padding: 2px;
+  border-radius: 12px;
+  padding: 3px;
+  box-shadow: 0 6px 16px rgba(7, 59, 44, 0.3);
 }
 .stepper button {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   border: none;
-  border-radius: 6px;
+  border-radius: 9px;
   background: transparent;
   color: #fff;
   font-size: 21px;
   font-weight: 700;
   cursor: pointer;
-  transition: transform 130ms ease;
+  display: grid;
+  place-items: center;
+  transition: transform 100ms ease-out;
 }
-.stepper button:active {
-  transform: scale(0.92);
+.stepper button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
 }
 .stepper-qty {
   min-width: 28px;
@@ -232,6 +290,8 @@ button:disabled {
   border: none;
   cursor: pointer;
   padding: 4px;
+  min-height: 44px;
+  min-width: 44px;
   font-size: 21px;
   font-weight: 800;
   letter-spacing: -0.01em;
@@ -261,6 +321,8 @@ button:disabled {
   flex-wrap: wrap;
 }
 .nav-btn {
+  min-width: 44px;
+  transition: transform 100ms ease-out;
   background: none;
   border: none;
   cursor: pointer;
@@ -272,10 +334,9 @@ button:disabled {
 }
 .nav-btn.active {
   background: var(--steel);
-  box-shadow: inset 0 -3px 0 var(--leaf);
 }
 .ask-genie {
-  background: var(--beet);
+  background: var(--deep);
   color: #fff;
   border: none;
   cursor: pointer;
@@ -283,13 +344,13 @@ button:disabled {
   padding: 10px 18px;
   border-radius: 6px;
   font-weight: 700;
-  transition: transform 130ms ease;
+  transition: transform 100ms ease-out;
 }
-.ask-genie:active {
-  transform: scale(0.97);
+.ask-genie:hover {
+  filter: brightness(1.08);
 }
 .ask-genie.active {
-  box-shadow: inset 0 -3px 0 var(--turmeric);
+  box-shadow: inset 0 0 0 2px var(--cream);
 }
 
 .notice {
@@ -300,13 +361,16 @@ button:disabled {
   margin: 12px 16px 0;
   padding: 12px 16px;
   border-radius: 12px;
-  background: var(--surface);
-  border: 2px solid var(--turmeric);
+  background: var(--turmeric);
+  border: 1px solid rgba(14, 31, 26, 0.25);
   color: var(--ink);
 }
 .notice p {
   margin: 0;
   font-weight: 600;
+  display: flex;
+  gap: 7px;
+  align-items: center;
 }
 
 /* ---------- layout ---------- */
@@ -407,7 +471,7 @@ button:disabled {
 .check-label input {
   width: 20px;
   height: 20px;
-  accent-color: var(--leaf);
+  accent-color: var(--deep);
 }
 .chip-row {
   display: flex;
@@ -425,15 +489,15 @@ button:disabled {
   color: var(--ink);
   border: 2px solid var(--ink);
   font-weight: 700;
-  transition: transform 130ms ease;
+  transition: transform 130ms ease-out;
 }
-.chip:active {
-  transform: scale(0.96);
+.chip:hover:not(:disabled) {
+  filter: brightness(1.05);
 }
 .chip-yes {
-  background: var(--leaf);
+  background: var(--beet);
   color: #fff;
-  border-color: var(--leaf);
+  border-color: var(--beet);
 }
 
 .restaurant-list {
@@ -472,6 +536,9 @@ button:disabled {
   color: var(--chilli);
   font-weight: 700;
   margin-top: 4px;
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
 }
 
 .state-box {
@@ -612,7 +679,7 @@ button:disabled {
 .tiffin-more {
   font-size: 13px;
   font-weight: 800;
-  color: var(--beet);
+  color: var(--deep);
 }
 @keyframes tiffin-drop {
   from {
@@ -625,16 +692,16 @@ button:disabled {
   }
 }
 .tiffin-tier-new {
-  animation: tiffin-drop 280ms ease;
+  animation: tiffin-drop 280ms ease-out;
 }
 .tiffin-clasp {
   transform: rotate(-38deg);
-  transform-origin: 60px 30px;
+  transform-origin: 90px 44px;
 }
 .tiffin-clasp-closed {
   transform: rotate(0deg);
-  transform-origin: 60px 30px;
-  transition: transform 320ms ease;
+  transform-origin: 90px 44px;
+  transition: transform 320ms ease-out;
 }
 .empty-note {
   color: var(--muted);
@@ -720,7 +787,7 @@ button:disabled {
   padding: 6px 12px;
   font-size: 13px;
   font-weight: 800;
-  color: var(--leaf);
+  color: var(--deep);
 }
 .chat-scroll {
   flex: 1;
@@ -742,7 +809,7 @@ button:disabled {
 }
 .msg-user {
   justify-self: end;
-  background: var(--beet);
+  background: var(--deep);
   color: #fff;
 }
 .msg-genie {
@@ -769,11 +836,11 @@ button:disabled {
 .tool-call summary {
   cursor: pointer;
   font-weight: 700;
-  color: var(--leaf);
+  color: var(--deep);
   display: flex;
   gap: 6px;
   align-items: center;
-  min-height: 32px;
+  min-height: 44px;
 }
 .tool-call pre {
   background: var(--surface);
@@ -860,9 +927,11 @@ button:disabled {
 .route-stop:first-child::before {
   display: none;
 }
-.route-stop.done::before,
-.route-stop.current::before {
+.route-stop.done::before {
   border-top-color: var(--leaf);
+}
+.route-stop.current::before {
+  border-top-color: var(--deep);
 }
 .route-dot {
   position: relative;
@@ -881,8 +950,8 @@ button:disabled {
   border-color: var(--leaf);
 }
 .route-stop.current .route-dot {
-  border-color: var(--beet);
-  box-shadow: 0 0 0 4px var(--turmeric);
+  border-color: var(--deep);
+  box-shadow: 0 0 0 4px rgba(7, 59, 44, 0.18);
 }
 .route-dot-inner {
   width: 10px;
@@ -891,7 +960,7 @@ button:disabled {
   background: var(--border);
 }
 .route-stop.current .route-dot-inner {
-  background: var(--beet);
+  background: var(--deep);
 }
 .route-label {
   display: block;
@@ -901,7 +970,7 @@ button:disabled {
   padding: 0 2px;
 }
 .route-current {
-  color: var(--beet);
+  color: var(--deep);
 }
 .order-recap {
   background: var(--surface);
@@ -988,7 +1057,7 @@ button:disabled {
     justify-content: space-between;
     align-items: center;
     padding: 12px 18px;
-    transition: transform 130ms ease;
+    transition: transform 130ms ease-out;
   }
   .mobile-cart-bar:active {
     transform: scale(0.98);
@@ -999,7 +1068,7 @@ button:disabled {
     overflow-y: auto;
     border-radius: 20px;
     box-shadow: 0 12px 32px rgba(21, 35, 33, 0.28);
-    animation: sheet-up 300ms ease;
+    animation: sheet-up 300ms ease-out;
   }
   @keyframes sheet-up {
     from {
@@ -1043,7 +1112,7 @@ button:disabled {
   }
   .route-stop.done::before,
   .route-stop.current::before {
-    border-left-color: var(--leaf);
+    border-left-color: var(--deep);
   }
   .route-dot {
     margin: 0;
@@ -1121,7 +1190,7 @@ button:disabled {
 
 /* Phase 5: live tracking card pushed into chat */
 .msg-tracking {
-  border: 2px solid #0f6b4f;
+  border: 2px solid var(--leaf);
   background: #ffffff;
 }
 
@@ -1136,8 +1205,9 @@ button:disabled {
 
 /* Phase 5: voice input button (only rendered when supported) */
 .mic-btn.listening {
-  border-color: #b01e5a;
-  color: #b01e5a;
+  border-color: var(--deep);
+  color: var(--deep);
+  background: var(--steel);
 }
 
 /* Phase 5: time/weather suggestions on home */
@@ -1179,8 +1249,11 @@ button:disabled {
 }
 textarea.snippet {
   width: 100%;
-  font-family: ui-monospace, monospace;
+  font-family: inherit;
   color: #152321;
+}
+code {
+  font-family: inherit;
 }
 
 /* ============================================================
@@ -1206,25 +1279,22 @@ textarea.snippet {
   --chilli: #a61c14;
   --muted: #43564f;
   --border: #d8e2dc;
+  /* Input/select boundaries (WCAG non-text 3:1): 4.27:1 on white,
+     3.96:1 on cream. Decorative card borders keep --border. */
+  --border-strong: #6b7f76;
   --shadow-sm: 0 1px 2px rgba(14, 31, 26, 0.06), 0 4px 14px rgba(14, 31, 26, 0.05);
   --shadow-md: 0 2px 6px rgba(14, 31, 26, 0.07), 0 14px 34px rgba(14, 31, 26, 0.1);
   --shadow-lg: 0 24px 60px rgba(7, 59, 44, 0.18);
-  --grad-primary: linear-gradient(135deg, #b01e5a 0%, #9e174e 55%, #7d113d 100%);
-  --grad-deep: linear-gradient(135deg, #0b5d43 0%, #073b2c 100%);
-  --grad-amber: linear-gradient(135deg, #f6c453 0%, #f0b429 100%);
 }
 body {
-  background:
-    radial-gradient(1100px 480px at 85% -120px, rgba(240, 180, 41, 0.16), transparent 60%),
-    radial-gradient(900px 520px at -10% 0%, rgba(11, 93, 67, 0.1), transparent 55%),
-    linear-gradient(180deg, var(--cream) 0%, var(--steel) 340px);
-  background-attachment: fixed;
-  font-size: 15.5px;
+  background: var(--cream);
+  font-size: 15px;
+  line-height: 1.5;
   letter-spacing: 0.002em;
   -webkit-font-smoothing: antialiased;
 }
 h1 {
-  font-size: 30px;
+  font-size: 28px;
   font-weight: 750;
   letter-spacing: -0.022em;
 }
@@ -1238,25 +1308,14 @@ h3 {
   letter-spacing: -0.012em;
 }
 .hero-title {
-  font-size: clamp(30px, 4.4vw, 42px);
+  font-size: 36px;
   line-height: 1.08;
   letter-spacing: -0.028em;
   max-width: 18ch;
 }
 .hero-sub {
-  font-size: 16.5px;
+  font-size: 17px;
   line-height: 1.55;
-}
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12.5px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--copper);
-  margin-bottom: 10px;
 }
 .icon-title,
 .cart-title,
@@ -1269,80 +1328,6 @@ h3 {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
 }
-:focus-visible {
-  outline: 3px solid var(--copper);
-  outline-offset: 2px;
-  border-radius: 10px;
-}
-
-/* buttons */
-.primary-btn,
-.secondary-btn,
-.danger-btn,
-.add-btn {
-  border-radius: 12px;
-  font-weight: 720;
-  letter-spacing: 0.005em;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  transition:
-    transform 140ms ease,
-    box-shadow 180ms ease,
-    background 180ms ease,
-    border-color 180ms ease;
-}
-.primary-btn {
-  background: var(--grad-primary);
-  box-shadow: 0 8px 20px rgba(158, 23, 78, 0.28);
-  border: none;
-}
-.primary-btn:hover:not(:disabled) {
-  box-shadow: 0 12px 26px rgba(158, 23, 78, 0.36);
-  transform: translateY(-1px);
-}
-.secondary-btn {
-  border: 1.5px solid var(--border);
-  color: var(--leaf);
-  box-shadow: var(--shadow-sm);
-}
-.secondary-btn:hover:not(:disabled) {
-  border-color: var(--leaf);
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-md);
-}
-.add-btn {
-  border: 1.5px solid var(--beet);
-  box-shadow: var(--shadow-sm);
-}
-.add-btn:hover:not(:disabled) {
-  background: #fdf0f5;
-  transform: translateY(-1px);
-}
-.danger-btn {
-  border: 1.5px solid var(--chilli);
-}
-.stepper {
-  background: var(--grad-deep);
-  border-radius: 12px;
-  box-shadow: 0 6px 16px rgba(7, 59, 44, 0.3);
-  padding: 3px;
-}
-.stepper button {
-  display: grid;
-  place-items: center;
-  border-radius: 9px;
-}
-.stepper button:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.16);
-}
-.text-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
 /* glass header */
 .app-header {
   background: rgba(255, 255, 255, 0.82);
@@ -1353,20 +1338,23 @@ h3 {
   padding: 12px 20px;
 }
 .wordmark {
-  font-size: 22px;
+  font-size: 21px;
   letter-spacing: -0.025em;
+  color: var(--ink);
+}
+.wordmark img {
+  display: block;
+  flex: none;
 }
 .diet-chip {
   background: rgba(238, 243, 240, 0.9);
   border: 1px solid var(--border);
   border-radius: 999px;
   box-shadow: var(--shadow-sm);
-  transition:
-    transform 140ms ease,
-    border-color 160ms ease;
+  transition: transform 140ms ease-out;
 }
 .diet-chip:hover {
-  border-color: var(--leaf);
+  border-color: var(--deep);
   transform: translateY(-1px);
 }
 .nav-btn {
@@ -1375,9 +1363,6 @@ h3 {
   gap: 7px;
   border-radius: 999px;
   font-weight: 650;
-  transition:
-    background 160ms ease,
-    color 160ms ease;
 }
 .nav-btn:hover {
   background: var(--steel);
@@ -1391,26 +1376,24 @@ h3 {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: var(--grad-primary);
+  background: var(--deep);
   border-radius: 999px;
-  box-shadow: 0 10px 22px rgba(158, 23, 78, 0.32);
+  box-shadow: 0 10px 22px rgba(7, 59, 44, 0.32);
   font-weight: 750;
-  transition:
-    transform 140ms ease,
-    box-shadow 180ms ease;
+  transition: transform 140ms ease-out;
 }
 .ask-genie:hover {
   transform: translateY(-1px);
-  box-shadow: 0 14px 28px rgba(158, 23, 78, 0.4);
+  box-shadow: 0 14px 28px rgba(7, 59, 44, 0.4);
 }
 .ask-genie.active {
   box-shadow:
-    inset 0 0 0 2px var(--turmeric),
-    0 10px 22px rgba(158, 23, 78, 0.32);
+    inset 0 0 0 2px var(--cream),
+    0 10px 22px rgba(7, 59, 44, 0.32);
 }
 .notice {
-  border: 1px solid rgba(240, 180, 41, 0.7);
-  background: linear-gradient(180deg, #fffdf4, #fff8e1);
+  border: 1px solid rgba(14, 31, 26, 0.25);
+  background: var(--turmeric);
   border-radius: 16px;
   box-shadow: var(--shadow-sm);
   max-width: 1280px;
@@ -1443,14 +1426,11 @@ h3 {
   padding: 0 16px;
   box-shadow: var(--shadow-sm);
   color: var(--muted);
-  transition:
-    border-color 160ms ease,
-    box-shadow 160ms ease;
 }
 .search-field:focus-within {
-  border-color: var(--leaf);
-  box-shadow: 0 0 0 4px rgba(11, 93, 67, 0.14);
-  color: var(--leaf);
+  border-color: var(--deep);
+  box-shadow: 0 0 0 4px rgba(7, 59, 44, 0.14);
+  color: var(--deep);
 }
 .search-row input {
   border: none;
@@ -1482,8 +1462,6 @@ h3 {
   font-weight: 800;
   color: var(--deep);
   font-size: 13px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 .filter-controls select,
 .order-picker select {
@@ -1495,14 +1473,14 @@ h3 {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  background: var(--grad-amber);
+  background: var(--turmeric);
   border: 1px solid rgba(14, 31, 26, 0.25);
   border-radius: 999px;
   box-shadow: var(--shadow-sm);
 }
 .chip-yes {
-  background: var(--grad-deep);
-  border-color: var(--deep);
+  background: var(--beet);
+  border-color: var(--beet);
 }
 
 /* restaurant cards */
@@ -1514,10 +1492,7 @@ h3 {
   border-radius: 20px;
   padding: 18px;
   box-shadow: var(--shadow-sm);
-  transition:
-    transform 180ms ease,
-    box-shadow 220ms ease,
-    border-color 180ms ease;
+  transition: transform 180ms ease-out;
 }
 .restaurant-row:hover {
   transform: translateY(-3px);
@@ -1525,7 +1500,7 @@ h3 {
   border-color: #bcd2c7;
 }
 .restaurant-row.closed {
-  background: linear-gradient(180deg, #f4f6f5, var(--steel));
+  background: var(--steel);
 }
 .cuisine-tags {
   display: flex;
@@ -1534,7 +1509,7 @@ h3 {
   margin: 6px 0 2px;
 }
 .cuisine-tag {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--deep);
   background: var(--steel);
@@ -1546,7 +1521,7 @@ h3 {
   gap: 16px;
   color: var(--muted);
   font-weight: 600;
-  font-size: 14px;
+  font-size: 13px;
 }
 .meta-item {
   display: inline-flex;
@@ -1554,7 +1529,7 @@ h3 {
   gap: 6px;
 }
 .rating-pill {
-  background: var(--grad-deep);
+  background: var(--deep);
   color: #fff;
   padding: 3px 10px;
   border-radius: 999px;
@@ -1569,9 +1544,7 @@ h3 {
   border-color: var(--border);
   box-shadow: var(--shadow-sm);
   padding: 14px 16px;
-  transition:
-    transform 160ms ease,
-    box-shadow 200ms ease;
+  transition: transform 160ms ease-out;
 }
 .suggestion-row:hover {
   transform: translateY(-2px);
@@ -1598,17 +1571,16 @@ h3 {
   border-color: var(--border);
   position: relative;
   overflow: hidden;
-  background: linear-gradient(100deg, #eef3f0 40%, #ffffff 50%, #eef3f0 60%);
-  background-size: 220% 100%;
-  animation: shimmer 1.5s ease-in-out infinite;
-  opacity: 1;
+  background: var(--steel);
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
 }
-@keyframes shimmer {
-  from {
-    background-position: 120% 0;
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
   }
-  to {
-    background-position: -120% 0;
+  50% {
+    opacity: 1;
   }
 }
 
@@ -1618,7 +1590,7 @@ h3 {
   border-color: var(--border);
   box-shadow: var(--shadow-md);
   padding: 22px;
-  background: linear-gradient(135deg, #ffffff 55%, #fbf6ec 100%);
+  background: var(--surface);
 }
 .category-bar {
   top: 76px;
@@ -1632,9 +1604,6 @@ h3 {
   border-radius: 999px;
   font-weight: 700;
   box-shadow: var(--shadow-sm);
-  transition:
-    background 150ms ease,
-    color 150ms ease;
 }
 .category-bar a:hover {
   background: var(--deep);
@@ -1647,13 +1616,12 @@ h3 {
 }
 .dish-row {
   padding: 18px;
-  transition: background 150ms ease;
 }
 .dish-row:hover {
   background: #fcfaf4;
 }
 .dish-row.blocked {
-  background: linear-gradient(180deg, #faf3f3, #f6ecec);
+  background: #f6ecec;
 }
 .block-note {
   display: flex;
@@ -1679,7 +1647,7 @@ h3 {
 .cart-panel {
   border-radius: 24px;
   border: 1px solid rgba(216, 226, 220, 0.95);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(251, 246, 236, 0.92));
+  background: var(--surface);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   box-shadow: var(--shadow-lg);
@@ -1687,14 +1655,15 @@ h3 {
 }
 .totals {
   border-top: 1.5px dashed var(--border);
+  font-variant-numeric: tabular-nums;
 }
 .totals-grand {
   border-top: 1.5px solid var(--border);
-  font-size: 18px;
+  font-size: 17px;
 }
 .budget-note {
-  background: linear-gradient(180deg, #fff8e1, #ffefc2);
-  border: 1px solid rgba(240, 180, 41, 0.65);
+  background: var(--turmeric);
+  border: 1px solid rgba(14, 31, 26, 0.25);
   border-radius: 12px;
 }
 .cart-assurance {
@@ -1704,7 +1673,7 @@ h3 {
 }
 .mobile-cart-bar {
   border-radius: 18px;
-  background: var(--grad-deep);
+  background: var(--deep);
   box-shadow: var(--shadow-lg);
 }
 .mobile-cart-label {
@@ -1718,7 +1687,7 @@ h3 {
   border-radius: 28px;
   border-color: var(--border);
   box-shadow: var(--shadow-lg);
-  background: linear-gradient(180deg, #ffffff, #fdfaf2);
+  background: var(--surface);
 }
 .chat-head {
   padding: 20px 24px 14px;
@@ -1731,9 +1700,9 @@ h3 {
   width: 38px;
   height: 38px;
   border-radius: 13px;
-  background: var(--grad-primary);
+  background: var(--deep);
   color: #fff;
-  box-shadow: 0 10px 20px rgba(158, 23, 78, 0.32);
+  box-shadow: 0 10px 20px rgba(7, 59, 44, 0.32);
 }
 .mode-badge {
   background: var(--steel);
@@ -1756,7 +1725,7 @@ h3 {
   gap: 16px;
 }
 .chat-welcome {
-  background: linear-gradient(135deg, #fbf6ec, #eef3f0);
+  background: var(--cream);
   border: 1px solid var(--border);
   border-radius: 20px;
   padding: 20px;
@@ -1771,6 +1740,7 @@ h3 {
   gap: 9px;
 }
 .starter-chip {
+  min-width: 44px;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -1783,22 +1753,19 @@ h3 {
   color: var(--deep);
   cursor: pointer;
   box-shadow: var(--shadow-sm);
-  transition:
-    transform 140ms ease,
-    border-color 160ms ease,
-    box-shadow 180ms ease;
+  transition: transform 140ms ease-out;
 }
 .starter-chip:hover:not(:disabled) {
   transform: translateY(-2px);
-  border-color: var(--beet);
-  color: var(--beet);
+  border-color: var(--deep);
+  color: var(--deep);
   box-shadow: var(--shadow-md);
 }
 .msg {
   border-radius: 20px;
   padding: 14px 18px;
   box-shadow: var(--shadow-sm);
-  animation: msg-in 260ms ease both;
+  animation: msg-in 260ms ease-out both;
 }
 @keyframes msg-in {
   from {
@@ -1811,7 +1778,7 @@ h3 {
   }
 }
 .msg-user {
-  background: var(--grad-deep);
+  background: var(--deep);
   border-bottom-right-radius: 7px;
 }
 .msg-genie {
@@ -1820,9 +1787,7 @@ h3 {
   border-bottom-left-radius: 7px;
 }
 .msg-who {
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  font-size: 11.5px;
+  font-size: 13px;
   opacity: 0.85;
 }
 .msg-para {
@@ -1848,7 +1813,7 @@ ol.md-list {
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 1px 6px;
-  font-size: 0.92em;
+  font-size: 13px;
 }
 .tool-call {
   background: #f7faf8;
@@ -1871,14 +1836,6 @@ ol.md-list {
   color: #fff;
   flex: none;
 }
-.tool-name {
-  margin-left: auto;
-  font-size: 11.5px;
-  color: var(--muted);
-  background: var(--steel);
-  padding: 2px 8px;
-  border-radius: 999px;
-}
 .thinking {
   display: grid;
   gap: 10px;
@@ -1894,7 +1851,7 @@ ol.md-list {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: var(--beet);
+  background: var(--deep);
   animation: dot-bounce 1.15s ease-in-out infinite;
 }
 .thinking-dots i:nth-child(2) {
@@ -1903,7 +1860,7 @@ ol.md-list {
 }
 .thinking-dots i:nth-child(3) {
   animation-delay: 0.32s;
-  background: var(--leaf);
+  background: var(--muted);
 }
 @keyframes dot-bounce {
   0%,
@@ -1920,9 +1877,8 @@ ol.md-list {
   height: 6px;
   border-radius: 999px;
   overflow: hidden;
-  background: linear-gradient(100deg, var(--steel) 35%, rgba(240, 180, 41, 0.75) 50%, var(--steel) 65%);
-  background-size: 220% 100%;
-  animation: shimmer 1.4s ease-in-out infinite;
+  background: var(--deep);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
 }
 .chat-composer {
   padding: 14px 20px 20px;
@@ -1939,17 +1895,18 @@ ol.md-list {
 }
 .chat-composer input:focus {
   outline: none;
-  border-color: var(--leaf);
-  box-shadow: 0 0 0 4px rgba(11, 93, 67, 0.14);
+  border-color: var(--deep);
+  box-shadow: 0 0 0 4px rgba(7, 59, 44, 0.14);
 }
 .msg-tracking {
   border: 1.5px solid var(--leaf);
-  background: linear-gradient(135deg, #f2fbf6, #ffffff);
+  background: var(--surface);
 }
 
 /* tracking stepper */
 .eta-big {
   letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
 }
 .route-dot {
   width: 40px;
@@ -1964,29 +1921,27 @@ ol.md-list {
   border-radius: 999px;
 }
 .route-stop.done .route-dot {
-  background: var(--grad-deep);
-  border-color: var(--deep);
+  background: var(--leaf);
+  border-color: var(--leaf);
   color: #fff;
 }
 .route-stop.current .route-dot {
-  border-color: var(--beet);
-  color: var(--beet);
+  border-color: var(--deep);
+  color: var(--deep);
   box-shadow:
-    0 0 0 6px rgba(240, 180, 41, 0.4),
+    0 0 0 6px rgba(7, 59, 44, 0.18),
     var(--shadow-md);
   animation: pulse-ring 2s ease-in-out infinite;
 }
 @keyframes pulse-ring {
   0%,
   100% {
-    box-shadow:
-      0 0 0 5px rgba(240, 180, 41, 0.35),
-      var(--shadow-md);
+    transform: scale(1);
+    opacity: 1;
   }
   50% {
-    box-shadow:
-      0 0 0 9px rgba(240, 180, 41, 0.18),
-      var(--shadow-md);
+    transform: scale(1.12);
+    opacity: 0.85;
   }
 }
 .order-recap,
@@ -2010,8 +1965,8 @@ ol.md-list {
 .profile-form input:focus,
 .profile-form select:focus {
   outline: none;
-  border-color: var(--leaf);
-  box-shadow: 0 0 0 4px rgba(11, 93, 67, 0.14);
+  border-color: var(--deep);
+  box-shadow: 0 0 0 4px rgba(7, 59, 44, 0.14);
 }
 .profile-form fieldset {
   border-radius: 16px;
@@ -2040,7 +1995,7 @@ textarea.snippet {
   padding-bottom: 10px;
 }
 .tool-list code {
-  color: var(--beet);
+  color: var(--deep);
   font-weight: 750;
 }
 .boot {
@@ -2067,13 +2022,13 @@ textarea.snippet {
   }
   .nav-btn {
     padding: 8px 9px;
-    font-size: 14px;
+    font-size: 13px;
   }
   .nav-btn svg {
     display: none;
   }
   .hero-title {
-    font-size: 31px;
+    font-size: 28px;
   }
   .restaurant-row {
     padding: 14px;
@@ -2169,7 +2124,13 @@ textarea.snippet {
   }
 }
 .food-art-steam {
-  animation: food-art-steam 2.8s ease-in-out infinite;
+  opacity: 0.85;
+}
+/* Steam rises once on hover (a real action), never loops while idle. */
+.restaurant-row:hover .food-art-steam,
+.dish-row:hover .food-art-steam,
+.menu-head:hover .food-art-steam {
+  animation: food-art-steam 350ms ease-out;
 }
 .food-art-thumb .food-art-steam {
   display: none;
@@ -2195,16 +2156,16 @@ textarea.snippet {
   height: 24px;
   padding: 0 7px;
   border-radius: 999px;
-  background: var(--grad-primary);
-  color: #fff;
+  background: var(--turmeric);
+  color: var(--ink);
   font-size: 13px;
   font-weight: 800;
   line-height: 1;
-  box-shadow: 0 5px 12px rgba(158, 23, 78, 0.35);
-  animation: cart-badge-bounce 480ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  box-shadow: 0 5px 12px rgba(240, 180, 41, 0.4);
+  animation: cart-badge-bounce 320ms ease-out;
 }
 .cart-badge-on-dark {
-  background: var(--grad-amber);
+  background: var(--turmeric);
   color: var(--ink);
   box-shadow: 0 5px 12px rgba(240, 180, 41, 0.4);
 }
@@ -2243,7 +2204,7 @@ textarea.snippet {
   height: 12px;
   border-radius: 2px;
   opacity: 0;
-  animation: confetti-burst 1.7s cubic-bezier(0.16, 0.84, 0.44, 1) forwards;
+  animation: confetti-burst 350ms ease-out forwards;
 }
 .confetti-round {
   width: 9px;
@@ -2276,9 +2237,8 @@ textarea.snippet {
   display: block;
   border-radius: 20px;
   border: 1px solid var(--border);
-  background: linear-gradient(100deg, #eef3f0 40%, #ffffff 50%, #eef3f0 60%);
-  background-size: 220% 100%;
-  animation: shimmer 1.4s ease-in-out infinite;
+  background: var(--steel);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
 }
 .chat-skeleton-bubble {
   width: 62%;
@@ -2323,8 +2283,8 @@ textarea.snippet {
 }
 .chat-composer textarea:focus {
   outline: none;
-  border-color: var(--leaf);
-  box-shadow: 0 0 0 4px rgba(11, 93, 67, 0.14);
+  border-color: var(--deep);
+  box-shadow: 0 0 0 4px rgba(7, 59, 44, 0.14);
 }
 .chat-composer {
   align-items: flex-end;
@@ -2333,7 +2293,7 @@ textarea.snippet {
   margin: 0;
   padding: 0 20px 12px;
   text-align: right;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--muted);
   background: rgba(255, 255, 255, 0.8);
@@ -2366,9 +2326,39 @@ textarea.snippet {
   color: var(--copper);
 }
 
+/* Placeholder text is real text for contrast: browser-default grey
+   (#757575) was 4.28:1 on cream, below AA. Muted token is 7.27:1 on
+   cream and 7.83:1 on white. Opacity 1 overrides Firefox dimming. */
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* Form-control boundaries must reach 3:1 against the page (WCAG
+   1.4.11 non-text); --border was 1.33:1 on white. */
+.search-field,
+.filter-controls select,
+.order-picker select,
+.chat-composer input,
+.chat-composer textarea,
+.profile-form input[type="text"],
+.profile-form input:not([type]),
+.profile-form input[type="number"],
+.profile-form select {
+  border-color: var(--border-strong);
+}
+/* Group code/dish inputs sit directly in .search-row (no .search-field
+   wrapper), where the v2 layer removed their border entirely. */
+.search-row > input {
+  border: 1.5px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  padding: 10px 16px;
+}
+
 /* ---------- focus-visible, consistent everywhere ---------- */
 :focus-visible {
-  outline: 3px solid var(--copper);
+  outline: 2px solid var(--leaf);
   outline-offset: 2px;
 }
 button:focus-visible,
@@ -2377,7 +2367,7 @@ summary:focus-visible,
 select:focus-visible,
 input[type="checkbox"]:focus-visible,
 input[type="radio"]:focus-visible {
-  outline: 3px solid var(--copper);
+  outline: 2px solid var(--leaf);
   outline-offset: 2px;
   border-radius: 10px;
 }
@@ -2387,11 +2377,11 @@ input[type="radio"]:focus-visible {
 .profile-form select:focus-visible,
 .filter-controls select:focus-visible,
 .order-picker select:focus-visible {
-  outline: 3px solid var(--copper);
+  outline: 2px solid var(--leaf);
   outline-offset: 1px;
 }
 .search-field:focus-within {
-  outline: 3px solid var(--copper);
+  outline: 2px solid var(--leaf);
   outline-offset: 2px;
 }
 .search-field input:focus-visible {
@@ -2431,11 +2421,24 @@ input[type="radio"]:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  button:active:not(:disabled),
+  .chip:active:not(:disabled),
+  .starter-chip:active:not(:disabled) {
+    transform: none;
+  }
   .confetti {
     display: none;
   }
   .cart-badge,
+  .skeleton-row,
+  .thinking-bar,
+  .thinking-dots i,
+  .route-stop.current .route-dot,
   .food-art-steam,
+  .tiffin-tier-new,
+  .hero-tiffin-in,
+  .mobile-cart-sheet,
+  .msg,
   .chat-skeleton-bubble,
   .chat-skeleton-chips i {
     animation: none;
@@ -2454,5 +2457,316 @@ input[type="radio"]:focus-visible {
   .chat-composer .primary-btn {
     flex: 1 1 0;
     justify-content: center;
+  }
+}
+
+/* ---------- creative task 0: first 10 seconds ---------- */
+.hero {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 8px;
+}
+.hero-text {
+  flex: 1;
+  min-width: 0;
+}
+.sealed-tiffin {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 240px;
+}
+.sealed-tiffin-art {
+  margin: 0;
+  line-height: 0;
+}
+.seal-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.seal-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--leaf);
+  background: var(--surface);
+  color: var(--leaf);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.seal-checked {
+  background: var(--leaf);
+  color: #fff;
+  cursor: default;
+}
+.seal-explain {
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+  margin: 0;
+}
+@media (max-width: 640px) {
+  .hero {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .sealed-tiffin {
+    align-self: center;
+  }
+}
+
+/* ---------- creative task 2: hero tiffin tiers ---------- */
+@keyframes hero-tiffin-in {
+  from {
+    transform: translateY(10px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+.hero-tiffin-in {
+  animation: hero-tiffin-in 320ms ease-out;
+  text-align: center;
+}
+.sealed-tiffin {
+  max-width: 260px;
+}
+@media (max-width: 640px) {
+  .sealed-tiffin-art svg {
+    width: 180px;
+    height: auto;
+  }
+}
+
+/* ---------- creative task 4: warm band behind the home hero ---------- */
+/* Flat turmeric, ink text. Copper eyebrow (3.36:1) and muted sub-line
+   (4.20:1) fail AA on turmeric, so inside the band they take deep and
+   ink instead; ratios recorded in docs/design/CREATIVE-VERIFY.md. */
+.hero {
+  background: var(--turmeric);
+  border-radius: 24px;
+  padding: 28px 32px;
+  margin-bottom: 20px;
+}
+.hero .hero-title,
+.hero .hero-sub,
+.hero .seal-explain {
+  color: var(--ink);
+}
+@media (max-width: 640px) {
+  .hero {
+    padding: 20px;
+    border-radius: 20px;
+  }
+}
+
+/* ---------- creative task 5: guarantee line, no eyebrows ---------- */
+.hero-guarantee {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 10px 0 6px;
+}
+.hero-guarantee svg {
+  color: var(--leaf);
+  flex: none;
+}
+
+/* ---------- creative task 6: chat clean-up ---------- */
+/* Quick replies now live inside the scrolling message list, directly
+   under the last message; the scroll's own padding frames them. */
+.chat-scroll .quick-row {
+  padding: 0;
+  justify-self: start;
+}
+
+/* ---------- creative task 7: cart polish ---------- */
+/* Dish names get the full row width: thumb spans both rows, the name
+   sits on row one, stepper and line price share row two. The cart
+   column widens a little on desktop and the stepper tightens around
+   its 44px buttons, so names read on one line at 1440px and wrap at
+   most once at 360px. */
+@media (min-width: 901px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 392px;
+  }
+}
+.cart-panel {
+  padding: 20px;
+}
+.cart-panel .cart-items li {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  grid-template-areas:
+    "thumb name name"
+    "thumb stepper price";
+  column-gap: 10px;
+  row-gap: 8px;
+  align-items: center;
+}
+.cart-panel .cart-items .food-art {
+  grid-area: thumb;
+  align-self: start;
+}
+.cart-panel .cart-items .cart-item-name {
+  grid-area: name;
+  line-height: 1.3;
+}
+.cart-panel .cart-items .stepper {
+  grid-area: stepper;
+  justify-self: start;
+  gap: 2px;
+  padding: 2px;
+}
+.cart-panel .cart-items .stepper-qty {
+  min-width: 22px;
+}
+.cart-panel .cart-items .price {
+  grid-area: price;
+  justify-self: end;
+}
+@media (max-width: 420px) {
+  .cart-panel .cart-items li {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    column-gap: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tiffin-clasp-closed {
+    transition: none;
+  }
+}
+
+/* ---------- creative extra: original genie mascot ---------- */
+/* The genie rises out of the hero tiffin: smoke tail overlapping the
+   lid, seals and tiers untouched below. The float, smoke drift and
+   wave are a documented ambient-loop exception (brand delight in
+   the hero, docs/design/MOTION.md) — transform/opacity only, and
+   fully stopped under prefers-reduced-motion with the final state
+   visible. */
+.genie-art {
+  display: block;
+  width: 236px;
+  height: auto;
+  margin-bottom: -54px;
+  position: relative;
+  z-index: 1;
+}
+@keyframes genie-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+.genie-float {
+  animation: genie-float 4.5s ease-in-out infinite;
+}
+@keyframes genie-smoke-drift {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(-5px);
+    opacity: 0.55;
+  }
+}
+.genie-smoke {
+  animation: genie-smoke-drift 3.6s ease-in-out infinite;
+}
+.genie-smoke-b {
+  animation-delay: 1.8s;
+}
+@keyframes genie-wave {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(7deg);
+  }
+}
+.genie-wave {
+  transform-box: fill-box;
+  transform-origin: 12% 92%;
+  animation: genie-wave 3.2s ease-in-out infinite;
+}
+/* Chat avatar: same mascot, head and turban cropped, on turmeric so
+   the leaf turban and cream face read at 38px. */
+.genie-avatar {
+  background: var(--turmeric);
+  overflow: hidden;
+}
+.genie-art-avatar {
+  width: 36px;
+  margin: 0;
+}
+@media (max-width: 640px) {
+  .genie-art:not(.genie-art-avatar) {
+    width: 178px;
+    margin-bottom: -40px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .genie-float,
+  .genie-smoke,
+  .genie-wave {
+    animation: none;
+  }
+}
+
+/* Final phase 2: one nav row at 360px; cart bar never covers content. */
+@media (max-width: 640px) {
+  .app-nav {
+    order: 3;
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .app-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .nav-btn {
+    flex: 0 0 auto;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+  .ask-genie {
+    order: 4;
+    flex: 0 0 auto;
+    margin-left: 8px;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+  main {
+    padding-bottom: 112px;
+  }
+}
+@media (max-width: 640px) {
+  .app-nav .ask-genie {
+    position: sticky;
+    right: 0;
+    box-shadow: -12px 0 12px -8px rgba(14, 31, 26, 0.35);
   }
 }

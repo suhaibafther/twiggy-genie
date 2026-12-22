@@ -1,31 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Twiggy Genie">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0B5D43"/>
-      <stop offset="1" stop-color="#073B2C"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="0.5" cy="0.34" r="0.62">
-      <stop offset="0" stop-color="#F0B429" stop-opacity="0.5"/>
-      <stop offset="1" stop-color="#F0B429" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect width="64" height="64" rx="15" fill="url(#bg)"/>
-  <rect width="64" height="64" rx="15" fill="url(#glow)"/>
-  <!-- steam -->
-  <g fill="none" stroke="#FBF6EC" stroke-opacity="0.9" stroke-width="2.6" stroke-linecap="round">
-    <path d="M25 15 q2.4 -3.4 0 -6.4"/>
-    <path d="M39 15 q2.4 -3.4 0 -6.4"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="Twiggy Genie">
+  <title>Twiggy Genie</title>
+  <!--
+    Favicon: the single source mark from public/brand/logo.svg
+    (steel tiffin carrier with a leaf, single colour leaf #0B5D43)
+    on a cream #FBF6EC (cream token) rounded tile so it stays legible
+    on light and dark browser chrome at 16 px. PNG fallbacks
+    (favicon.png 32 px, apple-touch-icon.png 180 px) are generated
+    from this file by: node scripts/brand-png.mjs
+  -->
+  <rect width="48" height="48" rx="10" fill="#FBF6EC"/>
+  <g fill="#0B5D43">
+    <path d="M13 17 Q22 5 31 17" fill="none" stroke="#0B5D43" stroke-width="4" stroke-linecap="round"/>
+    <path d="M32 16 C32 8.5 37 4 44 4 C44 11.5 39.5 16 32 16 Z"/>
+    <rect x="6" y="18" width="32" height="7.5" rx="3.75"/>
+    <rect x="6" y="27.5" width="32" height="7.5" rx="3.75"/>
+    <rect x="6" y="37" width="32" height="7.5" rx="3.75"/>
+    <rect x="20" y="16.5" width="4" height="27" rx="2"/>
   </g>
-  <!-- tiffin handle -->
-  <path d="M19 27 Q32 12 45 27" fill="none" stroke="#FBF6EC" stroke-width="3.4" stroke-linecap="round"/>
-  <!-- steel tiers: cream, amber, copper -->
-  <rect x="14" y="26" width="36" height="9" rx="4.5" fill="#FBF6EC"/>
-  <rect x="14" y="36.5" width="36" height="9" rx="4.5" fill="#F0B429"/>
-  <rect x="14" y="47" width="36" height="9" rx="4.5" fill="#C97A2B"/>
-  <!-- tier highlights -->
-  <rect x="17" y="28" width="30" height="2.4" rx="1.2" fill="#FFFFFF" fill-opacity="0.75"/>
-  <rect x="17" y="38.5" width="30" height="2.4" rx="1.2" fill="#FFE9B8"/>
-  <!-- clasp -->
-  <rect x="28.5" y="23" width="7" height="15" rx="3.5" fill="#9E174E"/>
-  <circle cx="32" cy="33.5" r="2" fill="#FBF6EC"/>
 </svg>

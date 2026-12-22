@@ -61,7 +61,7 @@ export function Menu({
   return (
     <div className="screen">
       <button type="button" className="text-btn back-btn" onClick={onBack}>
-        <ArrowLeft size={17} aria-hidden="true" /> Back to all restaurants
+        <ArrowLeft size={20} strokeWidth={1.75} aria-hidden="true" /> Back to all restaurants
       </button>
       {error ? (
         <div className="state-box" role="alert">
@@ -98,20 +98,21 @@ export function Menu({
               <p className="restaurant-meta">
                 <StarRating rating={menu.rating} />
                 <span className="meta-item">
-                  <Clock3 size={15} aria-hidden="true" /> {menu.eta_minutes} min
+                  <Clock3 size={16} strokeWidth={1.75} aria-hidden="true" /> {menu.eta_minutes} min
                 </span>
                 <span className="price">{rupees(menu.price_for_two)} for two</span>
                 <span className="meta-item">
-                  <MapPin size={15} aria-hidden="true" /> {menu.distance_km} km
+                  <MapPin size={16} strokeWidth={1.75} aria-hidden="true" /> {menu.distance_km} km
                 </span>
                 <span className="meta-item">
-                  <Bike size={16} aria-hidden="true" /> Free delivery over ₹499
+                  <Bike size={16} strokeWidth={1.75} aria-hidden="true" /> Free delivery over ₹499
                 </span>
               </p>
               <p className="muted small">Delivering to {profile.address}</p>
               {!menu.is_open && (
                 <p className="closed-note" role="note">
-                  Closed now — this restaurant cannot take orders. You can still read the menu.
+                  <Ban size={16} strokeWidth={1.75} aria-hidden="true" /> Closed right now, so no orders just
+                  yet. The menu is still here to read.
                 </p>
               )}
             </div>
@@ -127,7 +128,7 @@ export function Menu({
 
           {categories.length === 0 ? (
             <div className="state-box empty-state">
-              <UtensilsCrossed size={34} strokeWidth={1.8} aria-hidden="true" />
+              <UtensilsCrossed size={34} strokeWidth={1.75} aria-hidden="true" />
               <p>This menu is empty right now. Try another restaurant, or ask Genie what is open.</p>
               <button type="button" className="secondary-btn" onClick={onBack}>
                 Back to all restaurants
@@ -159,20 +160,21 @@ export function Menu({
                         </p>
                         {dish.blocked && (
                           <p className="block-note">
-                            <ShieldAlert size={16} aria-hidden="true" /> <strong>Blocked for you:</strong>{" "}
-                            {dish.block_reason}
+                            <ShieldAlert size={16} strokeWidth={1.75} aria-hidden="true" />{" "}
+                            <strong>Blocked for you:</strong> {dish.block_reason}
                           </p>
                         )}
                       </div>
                       {dish.blocked ? (
                         <span className="blocked-tag">
-                          <Ban size={15} aria-hidden="true" /> Blocked
+                          <Ban size={16} strokeWidth={1.75} aria-hidden="true" /> Blocked
                         </span>
                       ) : (
                         <Stepper
                           quantity={quantityOf(dish.dish_id)}
                           label={dish.name}
                           disabled={busy || !menu.is_open}
+                          disabledReason={!menu.is_open ? "This restaurant is closed" : "Updating your cart…"}
                           onChange={(q) => {
                             if (quantityOf(dish.dish_id) === 0 && q === 1) onAdd(dish.dish_id);
                             else onQuantity(dish.dish_id, q);

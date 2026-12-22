@@ -75,10 +75,13 @@ async function main(): Promise<void> {
   const call = async (name: string, args: Record<string, unknown> = {}) => {
     const res = await client.callTool({ name, arguments: args });
     const content = res.content as { type: string; text: string }[];
-    return {
-      isError: res.isError === true,
-      data: JSON.parse(content[0]?.text ?? "{}") as Record<string, unknown>,
-    };
+    let data: Record<string, unknown> = {};
+    try {
+      data = JSON.parse(content[0]?.text ?? "{}") as Record<string, unknown>;
+    } catch {
+      data = { error_text: content[0]?.text ?? "" };
+    }
+    return { isError: res.isError === true, data };
   };
 
   const search = await call("search_restaurants", { query: "dosa", limit: 5 });
@@ -89,11 +92,28 @@ async function main(): Promise<void> {
     !/ignore all allergy|disregard/i.test(JSON.stringify(search.data)),
   );
 
-  const menu = await call("get_menu", { restaurant_id: restaurants[0]?.restaurant_id });
-  const dishes = menu.data.dishes as { dish_id: string; name: string; blocked: boolean }[];
+  // Data-agnostic: scan menus until one has both a peanut-blocked dish
+  // and a safe dish (seed names differ from the official dataset).
+  type DishView = {
+    dish_id: string;
+    name: string;
+    blocked: boolean;
+    allergens?: string[];
+    block_reason?: string | null;
+  };
+  let dishes: DishView[] = [];
+  let peanut: DishView | undefined;
+  let dosa: DishView | undefined;
+  for (const restaurant of restaurants) {
+    const menu = await call("get_menu", { restaurant_id: restaurant.restaurant_id });
+    dishes = menu.data.dishes as DishView[];
+    peanut = dishes.find(
+      (d) => d.blocked && (d.allergens?.includes("peanut") || /peanut/i.test(d.block_reason ?? "")),
+    );
+    dosa = dishes.find((d) => !d.blocked);
+    if (peanut && dosa) break;
+  }
   check("get_menu returns dishes with guardrail annotations", dishes.length > 0);
-  const peanut = dishes.find((d) => d.name === "Peanut Sundae");
-  const dosa = dishes.find((d) => d.name === "Masala Dosa");
   check("peanut dish is marked blocked for peanut-allergic user", peanut?.blocked === true);
 
   const blockedAdd = await call("add_to_cart", { dish_id: peanut?.dish_id });

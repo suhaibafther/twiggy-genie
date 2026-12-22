@@ -1,4 +1,4 @@
-import { Bot, Check, Copy, KeyRound, PlugZap, Wrench } from "lucide-react";
+import { Bot, Check, Copy, KeyRound, PlugZap, ShieldAlert, Wrench } from "lucide-react";
 import { useState } from "react";
 import type { Diet, Profile } from "../types";
 import { ALLERGENS, CITIES, DIET_LABELS } from "../types";
@@ -7,7 +7,7 @@ import { ALLERGENS, CITIES, DIET_LABELS } from "../types";
 const MCP_TOOLS: { name: string; does: string }[] = [
   { name: "search_restaurants", does: "Search restaurants by cuisine, veg, price, rating" },
   { name: "get_menu", does: "Read a menu; blocked dishes are marked with the reason" },
-  { name: "add_to_cart", does: "Add a dish — diet/allergen guardrails enforced in code" },
+  { name: "add_to_cart", does: "Add a dish — diet and allergies checked before it lands" },
   { name: "view_cart", does: "Cart with subtotal, delivery fee, tax and total" },
   { name: "preview_order", does: "Preview the order and get a confirmation id" },
   { name: "place_order", does: "Place the previewed order with that confirmation id" },
@@ -73,20 +73,17 @@ export function Connect({ profile }: { profile: Profile }) {
 
   return (
     <div className="screen">
-      <p className="eyebrow">
-        <PlugZap size={15} aria-hidden="true" /> Model Context Protocol
-      </p>
       <h1>Connect your AI</h1>
       <p className="hero-sub">
         Twiggy Genie speaks MCP (Model Context Protocol), so any AI assistant that supports MCP can order food
         here for you — searching, adding to your cart, previewing, and placing an order only after you approve
-        the preview. The same guardrails apply: your diet and allergens are enforced in server code, whichever
-        assistant is calling.
+        the preview. The same checks apply either way. Your diet and allergies are checked before anything is
+        added, whichever assistant is asking.
       </p>
 
       <section className="memory-box" aria-label="The eight MCP tools">
         <h2 className="icon-title">
-          <Wrench size={20} aria-hidden="true" /> The 8 tools your AI gets
+          <Wrench size={20} strokeWidth={1.75} aria-hidden="true" /> The 8 tools your AI gets
         </h2>
         <ul className="cart-items tool-list">
           {MCP_TOOLS.map((tool) => (
@@ -107,10 +104,10 @@ export function Connect({ profile }: { profile: Profile }) {
 
       <section className="memory-box" aria-label="Get a test token">
         <h2 className="icon-title">
-          <KeyRound size={20} aria-hidden="true" /> Get a test token
+          <KeyRound size={20} strokeWidth={1.75} aria-hidden="true" /> Get a test token
         </h2>
         <p className="muted small">
-          Pick the profile the token should carry. It creates a fresh test user with those guardrails — the
+          Pick the profile the token should carry. It creates a fresh test user with those food rules — the
           token is its bearer credential, so keep it private.
         </p>
         <form
@@ -171,12 +168,19 @@ export function Connect({ profile }: { profile: Profile }) {
               inputMode="numeric"
             />
           </label>
-          <button type="submit" className="primary-btn" disabled={busy || budget <= 0}>
-            <KeyRound size={17} aria-hidden="true" /> {busy ? "Getting token…" : "Get test token"}
+          <button
+            type="submit"
+            className="primary-btn"
+            disabled={busy || budget <= 0}
+            title={budget <= 0 ? "Budget must be above ₹0" : undefined}
+          >
+            <KeyRound size={20} strokeWidth={1.75} aria-hidden="true" />{" "}
+            {busy ? "Getting token…" : "Get test token"}
           </button>
+          {budget <= 0 && <p className="btn-hint">Enter a budget above ₹0 to get a token.</p>}
           {error && (
             <p role="alert" className="block-note">
-              {error}
+              <ShieldAlert size={16} strokeWidth={1.75} aria-hidden="true" /> {error}
             </p>
           )}
           {token && (
@@ -192,7 +196,7 @@ export function Connect({ profile }: { profile: Profile }) {
 
       <section className="memory-box" aria-label="MCP setup snippet">
         <h2 className="icon-title">
-          <Bot size={20} aria-hidden="true" /> MCP setup
+          <Bot size={20} strokeWidth={1.75} aria-hidden="true" /> MCP setup
         </h2>
         <p className="muted small">
           Paste this into your AI client's MCP configuration. Endpoint: <code>{mcpUrl}</code> (Streamable
@@ -208,9 +212,9 @@ export function Connect({ profile }: { profile: Profile }) {
         />
         <button type="button" className="secondary-btn" onClick={() => copy("snippet", snippet)}>
           {copied === "snippet" ? (
-            <Check size={16} aria-hidden="true" />
+            <Check size={20} strokeWidth={1.75} aria-hidden="true" />
           ) : (
-            <Copy size={16} aria-hidden="true" />
+            <Copy size={20} strokeWidth={1.75} aria-hidden="true" />
           )}{" "}
           {copied === "snippet" ? "Copied" : "Copy setup snippet"}
         </button>

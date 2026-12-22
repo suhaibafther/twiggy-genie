@@ -33,13 +33,10 @@ export function Profile({
 
   return (
     <div className="screen">
-      <p className="eyebrow">
-        <ShieldCheck size={15} aria-hidden="true" /> Enforced in code
-      </p>
-      <h1>Your profile and guardrails</h1>
+      <h1>Your profile, diet and allergies</h1>
       <p className="hero-sub">
-        These settings are enforced in code on every menu, cart and order — in this UI, in Genie chat, and for
-        any AI assistant ordering over MCP with your token.
+        We check these on every menu, cart and order. That holds here, in Genie chat, and when your AI
+        assistant orders for you.
       </p>
       <form
         className="profile-form"
@@ -80,7 +77,7 @@ export function Profile({
         </label>
         <fieldset>
           <legend>
-            <Leaf size={16} aria-hidden="true" /> Diet
+            <Leaf size={16} strokeWidth={1.75} aria-hidden="true" /> Diet
           </legend>
           <div className="radio-row">
             {(Object.keys(DIET_LABELS) as Diet[]).map((diet) => (
@@ -99,7 +96,7 @@ export function Profile({
         </fieldset>
         <fieldset>
           <legend>
-            <ShieldCheck size={16} aria-hidden="true" /> Allergens to block
+            <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" /> Allergens to block
           </legend>
           <div className="check-grid">
             {ALLERGENS.map((allergen) => (
@@ -116,7 +113,7 @@ export function Profile({
         </fieldset>
         <label>
           <span className="field-label">
-            <Wallet size={16} aria-hidden="true" /> Default budget (₹)
+            <Wallet size={16} strokeWidth={1.75} aria-hidden="true" /> Default budget (₹)
           </span>
           <input
             type="number"
@@ -131,9 +128,15 @@ export function Profile({
             need a second confirmation.
           </span>
         </label>
-        <button type="submit" className="primary-btn" disabled={saving || draft.budget <= 0}>
-          <Save size={17} aria-hidden="true" /> {saving ? "Saving…" : "Save profile"}
+        <button
+          type="submit"
+          className="primary-btn"
+          disabled={saving || draft.budget <= 0}
+          title={draft.budget <= 0 ? "Budget must be above ₹0" : undefined}
+        >
+          <Save size={20} strokeWidth={1.75} aria-hidden="true" /> {saving ? "Saving…" : "Save profile"}
         </button>
+        {draft.budget <= 0 && <p className="btn-hint">Enter a budget above ₹0 to save.</p>}
         <p className="muted small">
           Saving a stricter profile never silently edits your cart. If something in it is now blocked, preview
           will say so and nothing will be ordered.
@@ -142,7 +145,7 @@ export function Profile({
 
       <section className="memory-box" aria-label="Preference memory">
         <h2 className="icon-title">
-          <Heart size={20} aria-hidden="true" /> What Genie remembers
+          <Heart size={20} strokeWidth={1.75} aria-hidden="true" /> What Genie remembers
         </h2>
         <p className="muted small">
           Favourites are learned from your past orders. Say “my usual” in chat and Genie adds your top dish —
@@ -153,7 +156,7 @@ export function Profile({
         ) : memory === null ? (
           <p role="status">Loading…</p>
         ) : memory.favourite_dishes.length === 0 ? (
-          <p>No favourites yet. They appear here after your first order.</p>
+          <p>No favourites yet. After your first order, the dishes you love will show up here.</p>
         ) : (
           <>
             <ul className="cart-items">
@@ -198,7 +201,7 @@ export function Profile({
             </p>
           ) : (
             <button type="button" className="secondary-btn" onClick={() => setConfirmClear(true)}>
-              <Trash2 size={16} aria-hidden="true" /> Clear preference memory
+              <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" /> Clear preference memory
             </button>
           ))}
       </section>

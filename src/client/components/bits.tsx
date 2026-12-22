@@ -7,8 +7,9 @@ import { DIET_LABELS, type Diet } from "../types";
 
 /**
  * Veg/non-veg mark: shape + word, never colour alone. Jain/veg/
- * eggetarian get a leaf-green square with a dot; non-veg a chilli
- * square with a triangle. The word beside it carries the meaning.
+ * eggetarian get a leaf-green square with a dot (leaf = veg);
+ * non-veg a copper square with a triangle (chilli is reserved
+ * for blocks/errors). The word beside it carries the meaning.
  */
 export function DietMark({ diet }: { diet: Diet }) {
   const nonVeg = diet === "nonveg";
@@ -22,11 +23,11 @@ export function DietMark({ diet }: { diet: Diet }) {
           height="14"
           rx="3"
           fill="none"
-          stroke={nonVeg ? "#A61C14" : "#0B5D43"}
+          stroke={nonVeg ? "#9A4A08" : "#0B5D43"}
           strokeWidth="1.6"
         />
         {nonVeg ? (
-          <path d="M8 4 L12 11.5 L4 11.5 Z" fill="#A61C14" />
+          <path d="M8 4 L12 11.5 L4 11.5 Z" fill="#9A4A08" />
         ) : (
           <circle cx="8" cy="8" r="3.2" fill="#0B5D43" />
         )}
@@ -41,22 +42,26 @@ export function Stepper({
   label,
   onChange,
   disabled,
+  disabledReason,
 }: {
   quantity: number;
   label: string;
   onChange: (quantity: number) => void;
   disabled?: boolean;
+  disabledReason?: string;
 }) {
+  const reason = disabled ? disabledReason : undefined;
   if (quantity === 0) {
     return (
       <button
         type="button"
         className="add-btn"
         disabled={disabled}
+        title={reason}
         onClick={() => onChange(1)}
         aria-label={`Add ${label} to cart`}
       >
-        <Plus size={16} strokeWidth={2.5} aria-hidden="true" /> Add
+        <Plus size={16} strokeWidth={1.75} aria-hidden="true" /> Add
       </button>
     );
   }
@@ -66,10 +71,11 @@ export function Stepper({
       <button
         type="button"
         disabled={disabled}
+        title={reason}
         onClick={() => onChange(quantity - 1)}
         aria-label={`Remove one ${label}`}
       >
-        <Minus size={18} strokeWidth={2.5} aria-hidden="true" />
+        <Minus size={16} strokeWidth={1.75} aria-hidden="true" />
       </button>
       <span className="stepper-qty" aria-live="polite">
         {quantity}
@@ -77,10 +83,11 @@ export function Stepper({
       <button
         type="button"
         disabled={disabled}
+        title={reason}
         onClick={() => onChange(quantity + 1)}
         aria-label={`Add one more ${label}`}
       >
-        <Plus size={18} strokeWidth={2.5} aria-hidden="true" />
+        <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
       </button>
     </fieldset>
   );
@@ -92,7 +99,7 @@ export function Stepper({
  * absolutely positioned and pointer-transparent). Hidden entirely under
  * prefers-reduced-motion. Decorative, so aria-hidden.
  */
-const CONFETTI_COLOURS = ["#F0B429", "#9E174E", "#0B5D43", "#E0651F", "#2E86AB", "#F6C453"];
+const CONFETTI_COLOURS = ["#F0B429", "#073B2C", "#9A4A08", "#E0651F", "#2E86AB", "#F6C453"];
 
 export function ConfettiLite() {
   const pieces = Array.from({ length: 22 }, (_, i) => {
@@ -103,7 +110,7 @@ export function ConfettiLite() {
       x: Math.round(Math.cos(angle) * dist),
       y: Math.round(Math.sin(angle) * dist * 0.72 - 26),
       rotate: ((i * 53) % 340) - 170,
-      delay: (i % 6) * 36,
+      delay: (i % 6) * 12,
       colour: CONFETTI_COLOURS[i % CONFETTI_COLOURS.length] as string,
       round: i % 3 === 0,
     };
@@ -132,7 +139,7 @@ export function ConfettiLite() {
 export function StarRating({ rating }: { rating: number }) {
   return (
     <span className="rating rating-pill">
-      <Star size={13} strokeWidth={2.5} fill="currentColor" aria-hidden="true" />
+      <Star size={16} strokeWidth={1.75} fill="currentColor" aria-hidden="true" />
       <span className="price">{rating.toFixed(1)}</span>
       <span className="sr-only">rated {rating.toFixed(1)} out of 5</span>
     </span>

@@ -1,10 +1,24 @@
-import { Bike, Clock3, MapPin, Plus, Search, SearchX, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import {
+  Ban,
+  Bike,
+  Check,
+  Clock3,
+  MapPin,
+  Plus,
+  Search,
+  SearchX,
+  ShieldCheck,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { getSuggestions, type RestaurantFilters, searchRestaurants } from "../api";
 import type { Profile, Restaurant, Suggestions } from "../types";
 import { rupees } from "../types";
 import { StarRating } from "./bits";
 import { FoodArt } from "./FoodArt";
+import { GenieArt } from "./Genie";
+import { TiffinArt } from "./Tiffin";
 
 const CUISINES = ["South Indian", "North Indian", "Biryani", "Chinese", "Italian", "Continental", "Seafood"];
 
@@ -23,15 +37,132 @@ function chipsFor(filters: RestaurantFilters): Chip[] {
   return chips;
 }
 
+const DIET_WORDS: Record<Profile["diet"], string> = {
+  jain: "Jain",
+  veg: "Veg",
+  eggetarian: "Eggetarian",
+  nonveg: "Non-veg",
+};
+
+function allergenWord(allergen: string): string {
+  return allergen.replaceAll("_", " ");
+}
+
+/** Personal opening line (creative task 0): built only from data the
+ *  visitor already gave — profile city/diet/allergens — plus the local
+ *  time of day. No weather call, no new permission. Plain fallback
+ *  when the profile has nothing personal in it yet. */
+function openingLine(profile: Profile, now: Date): string {
+  const hour = now.getHours();
+  const greeting =
+    hour < 5 ? "Good night" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  if (!profile.city || !profile.diet) {
+    return "Here is what is ready near you. Set your diet and allergies in your profile and Genie will check every dish.";
+  }
+  const seals = [
+    DIET_WORDS[profile.diet].toLowerCase(),
+    ...profile.allergens.map((a) => `no ${allergenWord(a)}`),
+  ];
+  const sealText = seals.join(", ");
+  return `${greeting}, ${profile.city}. ${sealText.charAt(0).toUpperCase()}${sealText.slice(1)}, here is what is ready near you.`;
+}
+
+/** Plain guarantee under the heading (creative task 5), replacing the
+ *  "Guardrail-checked ordering" eyebrow: the benefit in sentence
+ *  case, built from the visitor's own diet and allergies. */
+function guaranteeLine(profile: Profile): string {
+  const diet = DIET_WORDS[profile.diet].toLowerCase();
+  if (profile.allergens.length === 0) {
+    return `Your ${diet} diet is checked before anything goes in your cart.`;
+  }
+  const names = profile.allergens.map(allergenWord);
+  const list =
+    names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  const noun = names.length === 1 ? "allergy" : "allergies";
+  return `Your ${diet} diet and ${list} ${noun} are checked before anything goes in your cart.`;
+}
+
+/** Hero tiffin (creative tasks 0 + 2): one large steel tiffin beside
+ *  the heading. The visitor's diet and allergies sit as seal labels
+ *  under it, so the safety promise is the first thing seen; tapping a
+ *  seal explains the check in plain words. Tiers mirror the cart: one
+ *  tier per item, same shared SVG as the cart header (task 7), up to
+ *  four, then a "+N more" label. The whole tiffin animates in once (320ms, transform/opacity); a newly added tier
+ *  drops in the same way. Reduced motion shows the final state. After
+ *  the first dish is added this session a "checked" seal appears. */
+function SealedTiffin({
+  profile,
+  sealChecked,
+  cartCount,
+}: {
+  profile: Profile;
+  sealChecked: boolean;
+  cartCount: number;
+}) {
+  const [explained, setExplained] = useState(false);
+  const seals = [
+    DIET_WORDS[profile.diet].toLowerCase(),
+    ...profile.allergens.map((a) => `no ${allergenWord(a)}`),
+  ];
+  const tiers = Math.min(cartCount, 4);
+  const extra = cartCount - tiers;
+  const cartWords =
+    cartCount === 0
+      ? "Cart is empty."
+      : `Cart has ${cartCount} item${cartCount === 1 ? "" : "s"} in ${tiers} tier${tiers === 1 ? "" : "s"}${extra > 0 ? `, plus ${extra} more` : ""}.`;
+  return (
+    <div className="sealed-tiffin">
+      {/* Original genie mascot rising from the tiffin (creative
+          extra), decorative: the tiffin label below names him. */}
+      <GenieArt />
+      <TiffinArt
+        count={cartCount}
+        width={216}
+        className="sealed-tiffin-art hero-tiffin-in"
+        ariaLabel={`Genie rising from a steel tiffin sealed for ${seals.join(", ")}. ${cartWords}${sealChecked ? " First dish checked and added." : ""}`}
+      />
+      <div className="seal-row">
+        {seals.map((seal) => (
+          <button
+            key={seal}
+            type="button"
+            className="seal-label"
+            aria-expanded={explained}
+            aria-label={`Seal: ${seal}. What this check does`}
+            onClick={() => setExplained((open) => !open)}
+          >
+            <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" /> {seal}
+          </button>
+        ))}
+        {sealChecked && (
+          <span className="seal-label seal-checked" role="status">
+            <Check size={16} strokeWidth={1.75} aria-hidden="true" /> checked
+          </span>
+        )}
+      </div>
+      {explained && (
+        <p className="seal-explain">
+          Every dish is checked against {seals.join(", ")} before it can enter your cart. A dish that breaks
+          the seal is blocked, with the reason shown. That holds even if an AI assistant asks for it.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function Home({
   token,
   profile,
+  sealChecked,
+  cartCount,
   onOpenMenu,
   onAskGenie,
   onAddDish,
 }: {
   token: string;
   profile: Profile;
+  sealChecked: boolean;
+  cartCount: number;
   onOpenMenu: (restaurantId: string) => void;
   onAskGenie: () => void;
   onAddDish: (dishId: string) => void;
@@ -80,15 +211,16 @@ export function Home({
 
   return (
     <div className="screen">
-      <p className="eyebrow">
-        <Sparkles size={15} aria-hidden="true" /> Guardrail-checked ordering
-      </p>
-      <h1 className="hero-title">Order food in {profile.city}, or ask Genie to.</h1>
-      <p className="hero-sub">
-        Genie checks your {profile.diet} diet
-        {profile.allergens.length > 0 ? ` and ${profile.allergens.join(", ")} allergy` : ""} before anything
-        reaches your cart.
-      </p>
+      <div className="hero">
+        <div className="hero-text">
+          <h1 className="hero-title">Order food in {profile.city}, or ask Genie to.</h1>
+          <p className="hero-guarantee">
+            <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" /> {guaranteeLine(profile)}
+          </p>
+          <p className="hero-sub">{openingLine(profile, new Date())}</p>
+        </div>
+        <SealedTiffin profile={profile} sealChecked={sealChecked} cartCount={cartCount} />
+      </div>
 
       <form
         className="search-row"
@@ -101,7 +233,7 @@ export function Home({
           Search restaurants or dishes
         </label>
         <span className="search-field">
-          <Search size={19} strokeWidth={2.2} aria-hidden="true" />
+          <Search size={20} strokeWidth={1.75} aria-hidden="true" />
           <input
             id="search"
             type="search"
@@ -112,13 +244,13 @@ export function Home({
           />
         </span>
         <button type="submit" className="secondary-btn">
-          <Search size={17} aria-hidden="true" /> Search
+          <Search size={20} strokeWidth={1.75} aria-hidden="true" /> Search
         </button>
       </form>
 
       <fieldset className="filter-controls sticky-filters">
         <span className="filter-label" aria-hidden="true">
-          <SlidersHorizontal size={16} /> Filters
+          <SlidersHorizontal size={20} strokeWidth={1.75} /> Filters
         </span>
         <legend className="sr-only">Filters</legend>
         <label>
@@ -185,7 +317,7 @@ export function Home({
                 onClick={() => removeChip(chip.key)}
                 aria-label={`Remove filter ${chip.label}`}
               >
-                {chip.label} <X size={15} aria-hidden="true" />
+                {chip.label} <X size={16} strokeWidth={1.75} aria-hidden="true" />
               </button>
             </li>
           ))}
@@ -225,7 +357,7 @@ export function Home({
                   </span>
                 </span>
                 <button type="button" className="secondary-btn" onClick={() => onAddDish(dish.dish_id)}>
-                  <Plus size={16} aria-hidden="true" /> Add
+                  <Plus size={16} strokeWidth={1.75} aria-hidden="true" /> Add
                 </button>
               </li>
             ))}
@@ -249,7 +381,7 @@ export function Home({
         </div>
       ) : results.length === 0 ? (
         <div className="state-box empty-state">
-          <SearchX size={34} strokeWidth={1.8} aria-hidden="true" />
+          <SearchX size={34} strokeWidth={1.75} aria-hidden="true" />
           <p>No restaurants in {profile.city} match that. Try removing a filter, or ask Genie.</p>
           <div className="state-actions">
             <button
@@ -290,17 +422,22 @@ export function Home({
                 <p className="restaurant-meta">
                   <StarRating rating={r.rating} />
                   <span className="meta-item">
-                    <Clock3 size={15} aria-hidden="true" /> {r.eta_minutes} min
+                    <Clock3 size={16} strokeWidth={1.75} aria-hidden="true" /> {r.eta_minutes} min
                   </span>
                   <span className="price">{rupees(r.price_for_two)} for two</span>
                   <span className="meta-item">
-                    <MapPin size={15} aria-hidden="true" /> {r.distance_km} km
+                    <MapPin size={16} strokeWidth={1.75} aria-hidden="true" /> {r.distance_km} km
                   </span>
                   <span className="meta-item">
-                    <Bike size={16} aria-hidden="true" /> Free over ₹499
+                    <Bike size={16} strokeWidth={1.75} aria-hidden="true" /> Free over ₹499
                   </span>
                 </p>
-                {!r.is_open && <p className="closed-note">Closed now — cannot take orders.</p>}
+                {!r.is_open && (
+                  <p className="closed-note">
+                    <Ban size={16} strokeWidth={1.75} aria-hidden="true" /> Closed right now, so no orders
+                    just yet. You can still look at the menu.
+                  </p>
+                )}
               </div>
               <button
                 type="button"

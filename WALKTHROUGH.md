@@ -159,3 +159,23 @@ Tests/scripts: `test/phase1.test.ts` (10 safety rules),
   Weather only re-ranks dishes that already passed guardrails.
 - **"Voice in Firefox/Safari?"** Mic button is hidden; typing is
   the fallback. Spoken yes = typed yes, same server rules.
+
+## Design decisions (22 Dec)
+
+- The steel tiffin is the signature: logo mark, hero tiers that
+  mirror the cart, cart header, and the genie mascot rising from it.
+  Every decorative element answers what the food is, what the state
+  is, or what the brand is.
+- Colour roles are strict: beet is the one main action per screen,
+  leaf is veg/safe/success, chilli is blocks/errors with icon and
+  text, turmeric is background with ink text. No gradients.
+- User-facing text never shows internal tool names; chat steps read
+  as plain phrases ("Checked your cart total") with the raw tool
+  name only in an expandable details row.
+- Honest ratings after the creative pass: design 8.5/10, creativity
+  8.5/10 (baseline 8/6). The five-second test is still not run, so
+  no first-impression claim is made.
+- Interviewer answer, eval failure: live LLM eval 13/15 on 22 Dec;
+  failures were an eggetarian add and a clarifying question, with
+  zero constraint violations — safety lives in code, quality in the
+  model.

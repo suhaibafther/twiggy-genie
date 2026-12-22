@@ -3,7 +3,6 @@ import {
   Check,
   ChefHat,
   ClipboardCheck,
-  MapPin,
   PackageCheck,
   ReceiptText,
   XCircle,
@@ -93,9 +92,6 @@ export function Tracking({
 
   return (
     <div className="screen">
-      <p className="eyebrow">
-        <MapPin size={15} aria-hidden="true" /> Live order tracking
-      </p>
       <h1>Track your order</h1>
       {orders.length > 1 && (
         <label className="order-picker">
@@ -116,8 +112,8 @@ export function Tracking({
         </div>
       ) : !orderId ? (
         <div className="state-box empty-state">
-          <PackageCheck size={34} strokeWidth={1.8} aria-hidden="true" />
-          <p>No order yet. When you confirm one with Genie, its route will appear here.</p>
+          <PackageCheck size={34} strokeWidth={1.75} aria-hidden="true" />
+          <p>Nothing ordered yet. Once you confirm an order, you can follow it here, step by step.</p>
           <button type="button" className="secondary-btn" onClick={onAskGenie}>
             Ask Genie to order
           </button>
@@ -164,9 +160,9 @@ export function Tracking({
                     >
                       <span className="route-dot" aria-hidden="true">
                         {state === "done" ? (
-                          <Check size={15} strokeWidth={3} aria-hidden="true" />
+                          <Check size={16} strokeWidth={1.75} aria-hidden="true" />
                         ) : (
-                          <step.Icon size={15} strokeWidth={2.2} aria-hidden="true" />
+                          <step.Icon size={16} strokeWidth={1.75} aria-hidden="true" />
                         )}
                       </span>
                       <span className="route-label">
@@ -228,7 +224,7 @@ export function Tracking({
                   );
               }}
             >
-              <XCircle size={17} aria-hidden="true" /> Cancel this order
+              <XCircle size={20} strokeWidth={1.75} aria-hidden="true" /> Cancel this order
             </button>
           )}
         </>

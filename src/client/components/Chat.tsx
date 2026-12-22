@@ -24,37 +24,46 @@ import {
   type WindowLike,
 } from "../voice";
 import { ConfettiLite } from "./bits";
+import { GenieArt } from "./Genie";
 
+/** Plain mode names (creative task 6): what the visitor gets, not how
+ *  the reply was produced. */
 const MODE_LABELS: Record<AgentMode, string> = {
-  llm: "LLM mode",
-  "rule-based": "Rule-based mode",
-  fallback: "Fallback mode (LLM unavailable)",
+  llm: "AI mode",
+  "rule-based": "Basic mode (no AI)",
+  fallback: "Basic mode (AI unavailable)",
 };
 
-/** Plain-English label for a tool call; raw args expand underneath. */
+/**
+ * Plain phrase for each step Genie took (creative task 6): the summary
+ * line shows only this. The raw internal name and args live inside the
+ * expandable details underneath, for anyone who wants them. Covers all
+ * eight ordering steps plus the chat-only quantity change; an unknown
+ * step still gets a plain phrase, never its internal name.
+ */
 function toolLabel(call: ToolCallLine): string {
   const arg = (key: string) => (typeof call.args[key] === "string" ? (call.args[key] as string) : "");
   switch (call.name) {
     case "search_restaurants":
-      return `Searched restaurants${arg("cuisine") ? ` for ${arg("cuisine")}` : ""}`;
+      return arg("cuisine") ? `Looked for ${arg("cuisine")} restaurants` : "Looked for restaurants";
     case "get_menu":
-      return "Read a restaurant menu";
+      return "Read the menu";
     case "add_to_cart":
-      return "Added a dish to your cart";
+      return "Added the dish to your cart";
     case "set_quantity":
-      return "Changed a quantity in your cart";
+      return "Changed the quantity in your cart";
     case "view_cart":
       return "Checked your cart";
     case "preview_order":
-      return "Previewed the order total for your approval";
+      return "Checked your cart total";
     case "place_order":
-      return "Placed the order after your yes";
+      return "Placed your order after your yes";
     case "track_order":
-      return "Checked the order status";
+      return "Checked where your order is";
     case "cancel_order":
-      return "Cancelled the order";
+      return "Cancelled your order";
     default:
-      return `Used ${call.name.replaceAll("_", " ")}`;
+      return "Took a step for you";
   }
 }
 
@@ -76,10 +85,9 @@ function ToolCallRow({ call }: { call: ToolCallLine }) {
     <details className="tool-call">
       <summary>
         <span className="tool-icon">
-          <Icon size={14} strokeWidth={2.4} aria-hidden="true" />
+          <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
         </span>
         {toolLabel(call)}
-        <code className="tool-name">{call.name}</code>
       </summary>
       <pre>{JSON.stringify({ tool: call.name, args: call.args }, null, 2)}</pre>
     </details>
@@ -290,7 +298,7 @@ export function Chat({
         <div>
           <h1 className="icon-title">
             <span className="genie-avatar">
-              <Sparkles size={19} aria-hidden="true" />
+              <GenieArt variant="avatar" />
             </span>{" "}
             Genie
           </h1>
@@ -306,7 +314,7 @@ export function Chat({
               checked={speakReplies}
               onChange={(e) => setSpeakReplies(e.target.checked)}
             />
-            <Volume2 size={15} aria-hidden="true" /> Speak replies
+            <Volume2 size={16} strokeWidth={1.75} aria-hidden="true" /> Speak replies
           </label>
         )}
       </header>
@@ -327,8 +335,8 @@ export function Chat({
           messages.length === 0 && (
             <div className="chat-welcome">
               <p>
-                Tell me a craving in English, Hinglish or Tanglish. I check your diet and allergens in code,
-                preview the full total, and wait for your clear <strong>yes</strong> before ordering.
+                Tell me a craving in English, Hinglish or Tanglish. I check every dish against your diet and
+                allergies, show the full total, and wait for your clear <strong>yes</strong> before ordering.
               </p>
               <fieldset className="starter-row">
                 <legend className="sr-only">Starter prompts</legend>
@@ -338,9 +346,10 @@ export function Chat({
                     type="button"
                     className="starter-chip"
                     disabled={sending}
+                    title={sending ? "Genie is replying — wait for this turn to finish" : undefined}
                     onClick={() => submit(s)}
                   >
-                    <Sparkles size={14} aria-hidden="true" /> {s}
+                    <Sparkles size={16} strokeWidth={1.75} aria-hidden="true" /> {s}
                   </button>
                 ))}
               </fieldset>
@@ -373,9 +382,7 @@ export function Chat({
                   <i />
                   <i />
                 </span>
-                <span>
-                  Genie is thinking{m.toolCalls.length > 0 ? " — tools above are running live" : "…"}
-                </span>
+                <span>Genie is thinking{m.toolCalls.length > 0 ? " — doing the steps above now" : "…"}</span>
                 <span className="thinking-bar" aria-hidden="true" />
               </div>
             ) : null}
@@ -386,38 +393,40 @@ export function Chat({
                 className="primary-btn msg-track"
                 onClick={() => onTrack(m.orderId as string)}
               >
-                <Bike size={17} aria-hidden="true" /> Track this order
+                <Bike size={20} strokeWidth={1.75} aria-hidden="true" /> Track this order
               </button>
             )}
           </div>
         ))}
         {sending && (
           <p className="muted small chat-typing" role="status">
-            Working on it — guardrails checked in code before anything is added.
+            Working on it. Your diet and allergies are checked before anything is added.
           </p>
         )}
+        {/* Quick replies sit inside the scroll, directly under the last
+            message at every width (creative task 6); the empty band
+            below them is the rest of the sheet, not a gap. */}
+        {(options.length > 0 || awaitingYes) && !sending && (
+          <fieldset className="quick-row">
+            <legend className="sr-only">Quick replies</legend>
+            {options.map((o) => (
+              <button key={o.n} type="button" className="chip" onClick={() => submit(String(o.n))}>
+                {o.n}. {o.label}
+              </button>
+            ))}
+            {awaitingYes && (
+              <>
+                <button type="button" className="chip chip-yes" onClick={() => submit("yes")}>
+                  <Check size={20} strokeWidth={1.75} aria-hidden="true" /> Yes, place the order
+                </button>
+                <button type="button" className="chip" onClick={() => submit("show my cart")}>
+                  Not yet — show my cart
+                </button>
+              </>
+            )}
+          </fieldset>
+        )}
       </div>
-
-      {(options.length > 0 || awaitingYes) && !sending && (
-        <fieldset className="quick-row">
-          <legend className="sr-only">Quick replies</legend>
-          {options.map((o) => (
-            <button key={o.n} type="button" className="chip" onClick={() => submit(String(o.n))}>
-              {o.n}. {o.label}
-            </button>
-          ))}
-          {awaitingYes && (
-            <>
-              <button type="button" className="chip chip-yes" onClick={() => submit("yes")}>
-                <Check size={16} aria-hidden="true" /> Yes, place the order
-              </button>
-              <button type="button" className="chip" onClick={() => submit("show my cart")}>
-                Not yet — show my cart
-              </button>
-            </>
-          )}
-        </fieldset>
-      )}
 
       <form
         className="chat-composer"
@@ -455,16 +464,22 @@ export function Chat({
             aria-pressed={listening}
             aria-label={listening ? "Stop voice input" : "Speak your message"}
           >
-            <Mic size={16} aria-hidden="true" />
+            <Mic size={20} strokeWidth={1.75} aria-hidden="true" />
             {listening ? "Listening…" : "Speak"}
           </button>
         )}
-        <button type="submit" className="primary-btn" disabled={sending || draft.trim() === ""}>
-          <SendHorizontal size={17} aria-hidden="true" /> Send
+        <button
+          type="submit"
+          className="primary-btn"
+          disabled={sending || draft.trim() === ""}
+          title={sending ? "Genie is replying" : draft.trim() === "" ? "Type a message first" : undefined}
+        >
+          <SendHorizontal size={20} strokeWidth={1.75} aria-hidden="true" /> Send
         </button>
       </form>
       <p className="chat-hint" id="chat-input-hint">
-        Enter to send · Shift+Enter for a new line
+        {draft.trim() === "" ? "Type a message to enable Send · " : ""}Enter to send · Shift+Enter for a new
+        line
       </p>
       {voiceError && (
         <p className="muted small" role="alert">

@@ -1,11 +1,11 @@
 import {
   Bot,
   Compass,
-  Leaf,
   MapPin,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
+  TriangleAlert,
   UserRound,
   Users,
   UtensilsCrossed,
@@ -33,7 +33,7 @@ import { Menu } from "./components/Menu";
 import { Profile } from "./components/Profile";
 import { Tracking } from "./components/Tracking";
 import type { AgentMode, Cart, ChatMessage, Profile as ProfileData } from "./types";
-import { DIET_LABELS, EMPTY_CART, rupees } from "./types";
+import { EMPTY_CART, rupees } from "./types";
 
 type Screen = "home" | "menu" | "chat" | "tracking" | "profile" | "group" | "connect" | "notfound";
 
@@ -42,7 +42,7 @@ const SCREEN_TITLES: Record<Screen, string> = {
   menu: "Menu · Twiggy Genie",
   chat: "Ask Genie · Twiggy Genie",
   tracking: "Track your order · Twiggy Genie",
-  profile: "Your profile & guardrails · Twiggy Genie",
+  profile: "Your profile, diet and allergies · Twiggy Genie",
   group: "Group order · Twiggy Genie",
   connect: "Connect your AI · Twiggy Genie",
   notfound: "Page not found · Twiggy Genie",
@@ -91,6 +91,10 @@ export function App() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [claspClosed, setClaspClosed] = useState(false);
+  // First-add delight (creative task 0): once per browser session, the
+  // hero tiffin's first tier drops in and its seal shows "checked".
+  const [sealChecked, setSealChecked] = useState(false);
+  const prevItemCount = useRef<number | null>(null);
   const [cartOpenMobile, setCartOpenMobile] = useState(false);
   const nextId = useRef(1);
 
@@ -241,6 +245,18 @@ export function App() {
     return unsubscribe;
   }, [token, orderId]);
 
+  // Watch the cart go empty -> first dish (any screen, chat included).
+  // A cart that loads already full is not a first add, so it stays quiet.
+  useEffect(() => {
+    const count = cart.items.reduce((sum, i) => sum + i.quantity, 0);
+    const prev = prevItemCount.current;
+    prevItemCount.current = count;
+    if (prev === 0 && count > 0 && !sessionStorage.getItem("twg_first_add_done")) {
+      sessionStorage.setItem("twg_first_add_done", "1");
+      setSealChecked(true);
+    }
+  }, [cart]);
+
   const previewViaChat = useCallback(() => {
     setScreen("chat");
     setCartOpenMobile(false);
@@ -276,7 +292,7 @@ export function App() {
       aria-current={screen === target ? "page" : undefined}
       onClick={() => setScreen(target)}
     >
-      <Icon size={17} strokeWidth={2.2} aria-hidden="true" />
+      <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
       {label}
     </button>
   );
@@ -293,45 +309,22 @@ export function App() {
           onClick={() => setScreen("home")}
           aria-label="Twiggy Genie home"
         >
-          <svg width="30" height="30" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-            <path
-              d="M14 18 Q24 4 34 18"
-              fill="none"
-              stroke="#0E1F1A"
-              strokeWidth="3.5"
-              strokeLinecap="round"
-            />
-            <rect
-              x="10"
-              y="18"
-              width="28"
-              height="8"
-              rx="4"
-              fill="#FFFFFF"
-              stroke="#0E1F1A"
-              strokeOpacity="0.4"
-              strokeWidth="2"
-            />
-            <rect x="10" y="27" width="28" height="8" rx="4" fill="#F0B429" />
-            <rect x="10" y="36" width="28" height="8" rx="4" fill="#0B5D43" />
-            <rect x="21" y="16" width="6" height="12" rx="3" fill="#9E174E" />
-          </svg>
+          {/* Single source mark: public/brand/logo.svg (tiffin + leaf,
+              single colour leaf) next to the ink wordmark. */}
+          <img src="/brand/logo.svg" width="30" height="30" alt="" aria-hidden="true" />
           <span>Twiggy Genie</span>
         </button>
         <button
           type="button"
           className="diet-chip"
           onClick={() => setScreen("profile")}
-          aria-label={`${profile.city} · ${DIET_LABELS[profile.diet]}${profile.allergens.length > 0 ? ` · no ${profile.allergens.join(", ").replaceAll("_", " ")}` : ""} — delivering to ${profile.address}. Edit profile.`}
+          aria-label={`${profile.city} — delivering to ${profile.address}. Edit your profile, diet and allergies.`}
         >
-          <MapPin size={15} strokeWidth={2.2} aria-hidden="true" />
+          {/* City only (creative task 2): diet and allergies live on
+              the hero tiffin seals, so the header does not repeat
+              them in the same words on the first screen. */}
+          <MapPin size={16} strokeWidth={1.75} aria-hidden="true" />
           <span className="diet-chip-city">{profile.city}</span>
-          <span aria-hidden="true">·</span>
-          <Leaf size={15} strokeWidth={2.2} aria-hidden="true" />
-          <span>{DIET_LABELS[profile.diet]}</span>
-          {profile.allergens.length > 0 && (
-            <span>· no {profile.allergens.join(", ").replaceAll("_", " ")}</span>
-          )}
         </button>
         <nav className="app-nav" aria-label="Main">
           {navButton("home", "Restaurants", UtensilsCrossed)}
@@ -345,16 +338,18 @@ export function App() {
             aria-current={screen === "chat" ? "page" : undefined}
             onClick={() => setScreen("chat")}
           >
-            <Sparkles size={17} strokeWidth={2.2} aria-hidden="true" /> Ask Genie
+            <Sparkles size={20} strokeWidth={1.75} aria-hidden="true" /> Ask Genie
           </button>
         </nav>
       </header>
 
       {notice && (
         <div className="notice" role="alert">
-          <p>{notice}</p>
+          <p>
+            <TriangleAlert size={16} strokeWidth={1.75} aria-hidden="true" /> {notice}
+          </p>
           <button type="button" className="text-btn" onClick={() => setNotice(null)}>
-            <X size={16} aria-hidden="true" /> Dismiss
+            <X size={20} strokeWidth={1.75} aria-hidden="true" /> Dismiss
           </button>
         </div>
       )}
@@ -365,6 +360,8 @@ export function App() {
             <Home
               token={token}
               profile={profile}
+              sealChecked={sealChecked}
+              cartCount={itemCount}
               onAddDish={(dishId) => void cartAction((t) => addToCart(t, dishId))}
               onOpenMenu={(id) => {
                 setRestaurantId(id);
@@ -421,10 +418,10 @@ export function App() {
           {screen === "notfound" && (
             <div className="screen">
               <div className="state-box empty-state notfound">
-                <Compass size={40} strokeWidth={1.7} aria-hidden="true" />
+                <Compass size={40} strokeWidth={1.75} aria-hidden="true" />
                 <h1>This page wandered off the route.</h1>
                 <p>
-                  That link does not match any Twiggy Genie screen. Your cart and guardrails are untouched —
+                  That link does not match any Twiggy Genie screen. Your cart and food rules are untouched —
                   head home and order from there.
                 </p>
                 <button
@@ -435,7 +432,7 @@ export function App() {
                     setScreen("home");
                   }}
                 >
-                  <UtensilsCrossed size={17} aria-hidden="true" /> Back to restaurants
+                  <UtensilsCrossed size={20} strokeWidth={1.75} aria-hidden="true" /> Back to restaurants
                 </button>
               </div>
             </div>
@@ -452,7 +449,7 @@ export function App() {
                 saveProfile(token, draft)
                   .then(({ profile: saved }) => {
                     setProfile(saved);
-                    setNotice("Profile saved. Your guardrails now use these settings everywhere.");
+                    setNotice("Profile saved. We will check these settings on every dish from now on.");
                     setScreen("home");
                   })
                   .catch(showError)
@@ -478,7 +475,7 @@ export function App() {
           onClick={() => setCartOpenMobile((open) => !open)}
         >
           <span className="mobile-cart-label">
-            <ShoppingBag size={18} strokeWidth={2.2} aria-hidden="true" />
+            <ShoppingBag size={24} strokeWidth={1.75} aria-hidden="true" />
             {itemCount === 0 ? (
               "Cart is empty"
             ) : (
@@ -498,9 +495,9 @@ export function App() {
 
       <footer className="app-footer">
         <p className="footer-line">
-          <ShieldCheck size={16} strokeWidth={2.2} aria-hidden="true" />
-          Twiggy Genie — order from this UI, from Genie chat, or from any AI assistant over MCP. Guardrails
-          are enforced in code, not in a prompt.
+          <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />
+          Twiggy Genie — order here, ask Genie in chat, or let your AI assistant order for you. Your diet and
+          allergies are checked before anything is added, every time.
         </p>
       </footer>
     </div>
