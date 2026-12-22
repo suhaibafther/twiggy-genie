@@ -7,7 +7,7 @@ questions that matter most.
 
 Twiggy Genie is a food-ordering service any AI assistant can use over MCP, plus Genie, its own chat agent, sharing one commerce core where diet, allergen, budget and confirmation rules live in code.
 An order needs a preview and a later clear yes — in English, Hinglish or Tanglish, typed or spoken — and group orders check every member before only the host can place.
-It runs on the official dataset with live SSE tracking, preference memory, weather-aware suggestions, a Connect-your-AI page, 77 tests and 40/40 official eval intents with zero guardrail violations.
+It runs on the official dataset with live SSE tracking, preference memory, weather-aware suggestions, a Connect-your-AI page, 85 tests and 40/40 official eval intents with zero guardrail violations.
 
 (566 characters including line breaks, under the 600 limit.)
 

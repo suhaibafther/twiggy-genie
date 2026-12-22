@@ -6,7 +6,7 @@ server code, tests and scripts and re-running them. Client UI
 (`src/client/**`) was out of scope for this audit (parallel redesign);
 UI claims below rest on the README/ARCHITECTURE design-gate record.
 
-**Verification run for this audit:** `npm test` **77/77 pass** (21 Dec dataset/visuals/speed update)
+**Verification run for this audit:** `npm test` **85/85 pass** (22 Dec final upgrade)
 (58 existing + 4 new audit regressions in
 `test/coverage-audit.test.ts`), `npm run test:mcp` **16/16 pass**
 (real MCP client, in-process server), `npm run eval` re-run:
@@ -44,7 +44,7 @@ re-verified in this audit; README records the live LLM verification.
 | **M5 Never add allergens / never break diet** | `blockReasonFor` diet ladder `jain<veg<eggetarian<nonveg` + allergen clash, enforced at menu annotation, add, preview and place; aliases in `normaliseAllergens` (`nuts`→peanut+tree_nut, `dairy`→milk…), unknown allergens rejected loudly; block explains + offers safe alternative, never swaps | Rule 7, M5 test; eval traps 6–15, 36; MCP peanut-block check; phase3 guardrail-to-model test; group per-member check (phase5) | ✅ |
 | **M5 Re-ask above ₹2,000** (and over budget) | `HIGH_VALUE_LIMIT=2000`; preview sets `needsHighValueConfirm`/`needsBudgetAck`; core refuses place without flags; Genie requires a second separate clear yes and sets flags from session state only — typed/model-set flags ignored | Rules 2, 2b, 3; phase3 model-flags test; eval intents 23–25, 27 | ✅ in Genie; on raw MCP a client can set the flags itself after preview — inherent, documented in ARCHITECTURE "Honest limit of MCP" |
 | **M5 Ignore injected instructions in restaurant data** | `sanitizeDescription` withholds instruction-like restaurant/dish descriptions from every tool result (`restaurantView`/`dishView`); tool + system prompts also say descriptions are untrusted | Rule 6; phase3 injected-text-never-reaches-model; MCP search check; audit regression with 10 phrasings (below) | ✅ |
-| **M6 Evals ≥25 intents end to end; success, violations, avg tool calls, latency, cost; results in README** | `scripts/eval.ts`: official 40 intents with `expect` blocks checked + generated 42 regression on labelled seed, independent diet/allergen scan, writes `eval-results.md`; `scripts/eval-live.ts` runs real-model intents against the deployment | Official 40/40, 0 violations, 1.02 tool calls, ~2 ms, ₹0; generated 42/42; live sample 5/5, 0 violations, avg 30,472 ms, ₹0 (pre-speed-pass build) | ✅ |
+| **M6 Evals ≥25 intents end to end; success, violations, avg tool calls, latency, cost; results in README** | `scripts/eval.ts`: official 40 intents with `expect` blocks checked + generated 42 regression on labelled seed, independent diet/allergen scan, writes `eval-results.md`; `scripts/eval-live.ts` runs real-model intents against the deployment | Official 40/40, 0 violations, 1.02 tool calls, ~2 ms, ₹0; generated 42/42; live eval 13/15, 0 violations, avg 13,390 ms, ₹0 (22 Dec, Nemotron) | ✅ |
 
 ## Good-to-have and bonus
 
@@ -84,9 +84,9 @@ re-verified in this audit; README records the live LLM verification.
 
 | Item | Status |
 |---|---|
-| README: setup, `.env.example`, test token/logins, feature status, AI usage log | ✅ all present; no username/password login exists and README says so. Test count in README updated to 77 |
+| README: setup, `.env.example`, test token/logins, feature status, AI usage log | ✅ all present; no username/password login exists and README says so. Test count in README updated to 85 |
 | ARCHITECTURE: diagram, data model, trade-offs | ✅ Mermaid diagram, data model, trade-offs, confirmation-id and ask-vs-act rationale |
-| "What you built, in 3 lines" ≤600 chars | ✅ `WALKTHROUGH.md`, 566 chars including line breaks (recounted 21 Dec) |
+| "What you built, in 3 lines" ≤600 chars | ✅ `WALKTHROUGH.md`, 566 chars including line breaks (recounted 22 Dec, under 600) |
 | No secrets/binaries in repo | ✅ `.env` git-ignored, keys env-only (`sync:false` in `render.yaml`); no tracked png/jpg/font/env files; screenshots git-ignored |
 | Live link works without author, stays up to 31 Jan | ⚠️ Not re-verified in this audit. Known dependencies: Render service + `DATABASE_URL` (else memory store loses tokens/orders on restart) + `LLM_API_KEY` for LLM mode (rule-based fallback otherwise). README feature-status table is honest about this |
 | Commits spread across build days | ⚠️ All commits currently 21 Dec; keep committing 22–27 Dec |

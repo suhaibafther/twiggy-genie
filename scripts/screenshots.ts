@@ -90,7 +90,16 @@ async function shoot(page: Page, name: string, width: number, audits: AuditResul
     width,
     violations: results.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length })),
   });
-  console.log(`shot ${name}-${width}.png, axe violations: ${results.violations.length}${results.violations.length ? ` (${results.violations.map((v) => `${v.id}:${v.impact}`).join(", ")})` : ""}`);
+  console.log(
+    `shot ${name}-${width}.png, axe violations: ${results.violations.length}${results.violations.length ? ` (${results.violations.map((v) => `${v.id}:${v.impact}`).join(", ")})` : ""}`,
+  );
+}
+
+/** At phone widths the nav is behind the Menu sheet button (M1). */
+async function gotoNav(page: Page, name: string): Promise<void> {
+  const menuBtn = page.getByRole("button", { name: "Menu", exact: true });
+  if (await menuBtn.isVisible().catch(() => false)) await menuBtn.click();
+  await page.getByRole("button", { name, exact: name !== "Ask Genie" }).click();
 }
 
 async function runViewport(width: number, height: number, audits: AuditResult[]): Promise<void> {
@@ -111,7 +120,7 @@ async function runViewport(width: number, height: number, audits: AuditResult[])
     await page.waitForTimeout(600);
     await shoot(page, "menu", width, audits);
 
-    await page.getByRole("button", { name: "Ask Genie" }).click();
+    await gotoNav(page, "Ask Genie");
     await page.getByLabel("Message Genie").fill("checkout");
     await page.getByRole("button", { name: "Send" }).click();
     await page.getByRole("button", { name: "Yes, place the order" }).waitFor({ timeout: 10000 });
@@ -126,13 +135,13 @@ async function runViewport(width: number, height: number, audits: AuditResult[])
     await shoot(page, "tracking", width, audits);
 
     // Phase 5 screens: group order (create as host) and Connect your AI.
-    await page.getByRole("button", { name: "Group", exact: true }).click();
+    await gotoNav(page, "Group");
     await page.getByRole("heading", { name: "Group order" }).waitFor();
     await page.getByRole("button", { name: "Create group order" }).click();
     await page.getByRole("heading", { name: /Group [A-Z0-9]+/ }).waitFor();
     await shoot(page, "group", width, audits);
 
-    await page.getByRole("button", { name: "Connect AI" }).click();
+    await gotoNav(page, "Connect AI");
     await page.getByRole("heading", { name: "Connect your AI" }).waitFor();
     await shoot(page, "connect", width, audits);
   } finally {

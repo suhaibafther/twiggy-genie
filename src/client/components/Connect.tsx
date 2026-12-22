@@ -1,4 +1,4 @@
-import { Bot, Check, Copy, KeyRound, PlugZap, ShieldAlert, Wrench } from "lucide-react";
+import { Bot, Check, Copy, KeyRound, ShieldAlert, Wrench } from "lucide-react";
 import { useState } from "react";
 import type { Diet, Profile } from "../types";
 import { ALLERGENS, CITIES, DIET_LABELS } from "../types";

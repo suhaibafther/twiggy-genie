@@ -2770,3 +2770,294 @@ input[type="radio"]:focus-visible {
     box-shadow: -12px 0 12px -8px rgba(14, 31, 26, 0.35);
   }
 }
+
+/* Final phase 3 F1: same-name cart lines show variant + restaurant. */
+.cart-item-variant {
+  display: block;
+  font-weight: 600;
+  line-height: 1.35;
+  margin-top: 2px;
+}
+
+/* Final phase 4 M1: one header bar at phone widths — logo, city and a
+   Menu button; the six destinations live in a sheet under the bar.
+   Desktop (and tablet above 640px) keeps the inline nav row. */
+.menu-sheet-btn {
+  display: none;
+}
+@media (max-width: 640px) {
+  .app-header {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .wordmark {
+    font-size: 16px;
+    gap: 6px;
+    padding: 4px 2px;
+    white-space: nowrap;
+  }
+  .wordmark img {
+    width: 26px;
+    height: 26px;
+  }
+  .diet-chip {
+    order: 0;
+    margin-left: auto;
+    padding: 6px 10px;
+    white-space: nowrap;
+    flex-wrap: nowrap;
+  }
+  .diet-chip svg {
+    flex: none;
+  }
+  .diet-chip-city {
+    max-width: 92px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .menu-sheet-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 8px 12px;
+    border: 1.5px solid var(--border-strong);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--ink);
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .app-nav {
+    display: none;
+  }
+  .app-nav.open {
+    display: grid;
+    gap: 4px;
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 12px;
+    right: 12px;
+    width: auto;
+    margin: 0;
+    padding: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    box-shadow: var(--shadow-lg);
+    z-index: 50;
+    overflow: visible;
+  }
+  .app-nav.open .nav-btn,
+  .app-nav.open .ask-genie {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 48px;
+    padding: 10px 14px;
+    margin: 0;
+    text-align: left;
+    white-space: nowrap;
+    position: static;
+    box-shadow: none;
+  }
+  .app-nav.open .nav-btn svg {
+    display: block;
+  }
+  /* Sticky filter/category bars sit under the one-row header now. */
+  .sticky-filters,
+  .category-bar {
+    top: 65px;
+  }
+}
+
+/* Final phase 4 M2-M4: cart-bar clearance, chat composer, hero bleed. */
+@media (max-width: 900px) {
+  /* M2: every screen that shows the fixed cart bar (<=900px) keeps
+     clear space under its last content and footer text. */
+  .layout {
+    padding-bottom: 96px;
+  }
+  .app-footer {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 640px) {
+  /* M4: turmeric hero runs full-bleed at phone widths; seal chips
+     stay inside the band with room to wrap, never clipped. */
+  .hero {
+    margin-top: -28px;
+    margin-inline: -16px;
+    border-radius: 0 0 24px 24px;
+    padding-inline: 20px;
+  }
+  .seal-row {
+    max-width: 100%;
+  }
+  .seal-label {
+    white-space: nowrap;
+  }
+  /* M3: chat sheet fills to just above the cart bar, so the input,
+     Speak and Send row is always clear of it. */
+  .layout-chat {
+    padding-bottom: 84px;
+  }
+  .chat-sheet {
+    height: calc(100dvh - 176px);
+    min-height: 420px;
+  }
+  /* M3: Speak replies gets its own grid cell and never wraps. */
+  .chat-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "title mode"
+      "title speak";
+    column-gap: 12px;
+    row-gap: 6px;
+    align-items: center;
+  }
+  .chat-head > div:first-child {
+    grid-area: title;
+    min-width: 0;
+  }
+  .chat-head .mode-badge {
+    grid-area: mode;
+    justify-self: end;
+    white-space: nowrap;
+  }
+  .chat-head .speak-replies {
+    grid-area: speak;
+    justify-self: end;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    white-space: nowrap;
+    min-height: 44px;
+  }
+  .chat-composer .mic-btn,
+  .chat-composer .primary-btn {
+    white-space: nowrap;
+  }
+}
+
+/* Creative loading state: genie + stacking tiffin on turmeric/cream. */
+.boot-screen {
+  position: relative;
+  min-height: 100dvh;
+  display: grid;
+  place-items: start center;
+  padding: 44px 16px 24px;
+  overflow: hidden;
+}
+.boot-band {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 502px;
+  background: var(--turmeric);
+  border-radius: 0 0 36px 36px;
+}
+.boot-card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  max-width: 460px;
+  width: 100%;
+}
+.boot-art {
+  display: grid;
+  justify-items: center;
+}
+.boot-art .genie-art {
+  width: 208px;
+  margin-bottom: -46px;
+}
+.boot-tiffin {
+  margin: 0;
+  line-height: 0;
+}
+.boot-title {
+  margin: 18px 0 4px;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.boot-line {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.boot-status {
+  margin: 14px 0 0;
+  min-height: 24px;
+  font-weight: 700;
+  color: var(--deep);
+}
+.boot-seals {
+  margin-top: 16px;
+}
+.seal-static {
+  cursor: default;
+}
+.boot-stuck {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  margin-top: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.boot-stuck p {
+  margin: 0;
+}
+@media (max-width: 640px) {
+  .boot-screen {
+    padding-top: 32px;
+  }
+  .boot-band {
+    height: 458px;
+    border-radius: 0 0 28px 28px;
+  }
+  .boot-art .genie-art {
+    width: 178px;
+    margin-bottom: -40px;
+  }
+  .boot-title {
+    font-size: 29px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boot-art .genie-float,
+  .boot-art .genie-smoke,
+  .boot-art .genie-wave,
+  .boot-tiffin .tiffin-tier-new {
+    animation: none;
+  }
+}
+
+/* Final phase 5: blocked dish rows wrap inside 360px, never clip. */
+@media (max-width: 640px) {
+  .dish-row {
+    align-items: flex-start;
+  }
+  .dish-main {
+    flex: 1;
+    min-width: 0;
+  }
+  .block-note {
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+  .blocked-tag {
+    padding: 6px 9px;
+    white-space: nowrap;
+  }
+}

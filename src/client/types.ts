@@ -48,6 +48,9 @@ export interface Menu extends Restaurant {
 export interface CartItem {
   dish_id: string;
   name: string;
+  /** Variant/category + restaurant, so same-name lines stay distinct. */
+  category?: string;
+  restaurant_name?: string;
   quantity: number;
   unit_price: number;
   line_total: number;

@@ -20,7 +20,7 @@ npm run build        # server (tsc) + React UI (Vite) into dist/
 npm start            # http://localhost:3000 — UI, REST and /mcp, one service
 npm test             # acceptance + data-adapter + persistence + HTTP tests
 npm run test:mcp     # real MCP client test (boots its own server)
-npm run eval         # 42 intents (32 English + 10 Hinglish/Tanglish), writes eval-results.md
+npm run eval         # official 40 intents + generated 42 regression, writes eval-results.md
 npm run typecheck && npm run lint
 npm run screenshots  # design gate: 360/1440px screenshots + axe audit
 ```
@@ -129,22 +129,32 @@ above. Profile (diet/allergens/city/budget) is editable in the UI.
 
 ## Web UI (Phase 4)
 
-Home (location + diet chip, search, removable cuisine/veg/price/
-rating filter chips, restaurant rows with original SVG plate art),
+Home (city chip, search, removable cuisine/veg/price/
+rating filter chips, restaurant rows with original SVG plate art
+whose palette reads by cuisine),
 menu (category jump bar, dish steppers, blocked dishes visible with
 the server's reason, veg/non-veg marks and allergen lists in words),
 Genie chat (streaming replies, expandable plain-English tool-call
 lines, LLM/rule-based/fallback mode badge, clarifying questions,
 preview and explicit-yes flow end to end), tracking (five statuses
-as a route, large ETA, polling), and a profile screen (city, diet,
-allergens, budget, address) whose guardrails apply everywhere.
-Desktop keeps a sticky cart beside the content; phones get a pinned
-cart bar, and chat becomes a full-height sheet with the cart bar
-below it. Chat is reachable from every screen.
+as a route, large ETA, live SSE with polling fallback), and a
+profile screen (city, diet, allergens, budget, address) whose
+guardrails apply everywhere.
+Desktop keeps a sticky cart beside the content and the inline nav;
+phones get one header bar (logo, city, Menu sheet with Restaurants,
+Track, Group, Connect AI, Profile and Ask Genie), a full-bleed
+turmeric hero, a pinned cart bar with clearance under every screen,
+and chat as a full-height sheet whose composer stays above the cart
+bar. Session boot shows a genie-and-tiffin loading state; a stale
+session is replaced with a clear "session expired" notice, never a
+blank screen.
 
 The signature element is a steel tiffin beside the cart: one tier
 per dish up to four, then "+N more", animating only a dish dropping
-in and the clasp closing on a confirmed order. Premium redesign
+in and the clasp closing and sealing on a preview (staying shut
+once ordered, opening again on any edit). Cart lines show category,
+restaurant and unit price, so same-name dishes with different ids
+stay tellable apart and never merge. Premium redesign
 (21 Dec): Lucide stroke icons throughout (nav, search, cart, diet,
 ETA, tracking stepper, chat tool calls, voice, group, connect),
 refined corporate palette — ink `#0E1F1A`, cream `#FBF6EC`, deep
@@ -212,7 +222,7 @@ first Connect-page screenshot showed the 8-tool list overlapping at
 the list became stacked rows and the snippet a read-only textarea,
 then the gate re-ran at 0 violations.
 
-Full test suite: **77 tests** (`npm test`), MCP client test
+Full test suite: **85 tests** (`npm test`), MCP client test
 **16/16**, typecheck (server + client), Biome lint, and build all
 pass. See [WALKTHROUGH.md](WALKTHROUGH.md) for the study map.
 
@@ -244,6 +254,14 @@ line, sealed tiffin with diet/allergy seals, original genie mascot
 rising from the tiffin, plain-phrase chat steps, voice pass).
 Design evidence lives in `docs/design/` (AUDIT, ICONS, COLOUR, TYPE,
 MOTION, CONTRAST, VOICE, CREATIVE-VERIFY, FINAL-BASELINE).
+Final upgrade (22 Dec, one commit per fix): safety tests for a
+qualified yes ("sure, but first add one more") and whole-message
+haan/aama/sari, stale-session recovery with a visible notice, cart
+merge/same-name/quantity/totals tests, phone menu sheet and
+cart-bar clearance, cuisine-first restaurant thumbnails, tiffin
+sealing on preview, and the creative loading state. Final
+screenshots are generated into `docs/design/final-final/`
+(git-ignored binaries).
 
 ## Architecture
 

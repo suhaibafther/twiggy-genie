@@ -51,3 +51,22 @@ are checked before anything is added" while Genie works.
 The Connect page keeps MCP and the eight tool names on purpose: that is
 the one screen where visitors come to wire up an assistant, so the
 technical words are the content there.
+
+## Canonical lines (final phase 6)
+
+Five lines, used word for word wherever they appear:
+
+1. "Preview order" — the cart button that asks Genie for a preview.
+2. "Checked your cart total" — the plain step line after a preview.
+3. "Nothing is ordered until you say yes" — the cart assurance, and
+   "Preview sealed. Nothing is ordered until you say yes." once the
+   tiffin clasp closes on a preview.
+4. "Your diet and allergies are checked before anything is added" —
+   the guarantee, in the footer and while Genie works.
+5. "Your session expired, so we started a new one. Nothing was
+   ordered." — when a stale session is replaced (S8).
+
+The preview delight matches line 3: on preview the cart tiffin's
+clasp swings shut and seals (320 ms, transform only, still under
+reduced motion); any edit opens it again, and it stays shut once an
+order is placed.

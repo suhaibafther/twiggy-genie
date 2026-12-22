@@ -520,9 +520,7 @@ export class GenieAgent {
       const cart = await this.commerce.viewCart(user);
       return {
         alreadyStreamed: false,
-        reply: `Your preview total is ₹${pending.total} (${cart.items
-          .map((i) => `${i.quantity} × ${i.name}`)
-          .join(", ")}). Nothing is ordered yet. Say a clear "yes" to place it, or tell me what to change.`,
+        reply: `Your preview total is ₹${pending.total} (${cart.items.map(lineLabel).join(", ")}). Nothing is ordered yet. Say a clear "yes" to place it, or tell me what to change.`,
       };
     }
 
@@ -662,7 +660,7 @@ export class GenieAgent {
         needs_high_value_confirm: boolean;
         needs_budget_ack: boolean;
         restaurant_name: string;
-        items: { quantity: number; name: string }[];
+        items: { quantity: number; name: string; category?: string; unit_price?: number }[];
       };
       // The pending confirmation lives in server session state only.
       ctx.session.pending = {
@@ -674,7 +672,7 @@ export class GenieAgent {
       };
       const second = p.needs_high_value_confirm || p.needs_budget_ack;
       ctx.previewNote =
-        `Preview from ${p.restaurant_name}: ${p.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}. ` +
+        `Preview from ${p.restaurant_name}: ${p.items.map(lineLabel).join(", ")}. ` +
         `Total ₹${p.total} including fees and tax.` +
         `${second ? " This is above a limit, so I will ask you to confirm twice." : ""} ` +
         `Reply with a clear "yes" to place this exact order, or tell me what to change.`;
@@ -1252,7 +1250,7 @@ export class GenieAgent {
       needs_high_value_confirm: boolean;
       needs_budget_ack: boolean;
       restaurant_name: string;
-      items: { quantity: number; name: string }[];
+      items: { quantity: number; name: string; category?: string; unit_price?: number }[];
     };
     ctx.session.pending = {
       confirmationId: p.confirmation_id,
@@ -1262,7 +1260,7 @@ export class GenieAgent {
       stage: "awaiting_yes",
     };
     const second = p.needs_high_value_confirm || p.needs_budget_ack;
-    return `Preview from ${p.restaurant_name}: ${p.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}. Total ₹${p.total} including fees and tax.${second ? " This is above a limit, so I will ask you to confirm twice." : ""} Reply with a clear "yes" to place this exact order, or tell me what to change.`;
+    return `Preview from ${p.restaurant_name}: ${p.items.map(lineLabel).join(", ")}. Total ₹${p.total} including fees and tax.${second ? " This is above a limit, so I will ask you to confirm twice." : ""} Reply with a clear "yes" to place this exact order, or tell me what to change.`;
   }
 }
 
@@ -1296,6 +1294,15 @@ function trimHistory(history: Record<string, unknown>[]): Record<string, unknown
   let trimmed = history.slice(-HISTORY_LIMIT);
   while (trimmed.length > 0 && trimmed[0]?.role !== "user") trimmed = trimmed.slice(1);
   return trimmed;
+}
+
+/** One preview line with its variant, so same-name dishes with
+ *  different ids/prices stay tellable apart before a yes. */
+function lineLabel(item: { quantity: number; name: string; category?: string; unit_price?: number }): string {
+  const variant = [item.category, item.unit_price ? `₹${item.unit_price} each` : ""]
+    .filter(Boolean)
+    .join(", ");
+  return `${item.quantity} × ${item.name}${variant ? ` (${variant})` : ""}`;
 }
 
 function titleCase(s: string): string {

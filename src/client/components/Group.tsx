@@ -1,4 +1,4 @@
-import { Minus, Plus, Search, SearchX, ShoppingBag, TriangleAlert, UserPlus, Users } from "lucide-react";
+import { Minus, Plus, Search, SearchX, ShoppingBag, TriangleAlert, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
   addGroupItem,

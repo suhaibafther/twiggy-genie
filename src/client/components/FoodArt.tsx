@@ -282,7 +282,18 @@ const RULES: Rule[] = [
   },
   { keywords: ["pancake", "waffle"], palette: "wheat", icon: "Croissant", hot: true, motif: "discs" },
   {
-    keywords: ["cake", "pastry", "brownie", "muffin", "cupcake", "cheesecake", "tiramisu"],
+    keywords: [
+      "cake",
+      "pastry",
+      "brownie",
+      "muffin",
+      "cupcake",
+      "cheesecake",
+      "tiramisu",
+      "dessert",
+      "desserts",
+      "sweet",
+    ],
     palette: "berry",
     icon: "CakeSlice",
     hot: false,
@@ -367,7 +378,13 @@ const RULES: Rule[] = [
     hot: true,
     motif: "mound",
   },
-  { keywords: ["salad", "raita", "kosambari"], palette: "leaf", icon: "Salad", hot: false, motif: "mound" },
+  {
+    keywords: ["salad", "raita", "kosambari", "healthy"],
+    palette: "leaf",
+    icon: "Salad",
+    hot: false,
+    motif: "mound",
+  },
   { keywords: ["prawn", "shrimp"], palette: "ocean", icon: "Shrimp", hot: true, motif: "mound" },
   {
     keywords: ["crab", "shellfish", "oyster", "clam"],
@@ -504,6 +521,7 @@ const RULES: Rule[] = [
     hot: true,
     motif: "discs",
   },
+  { keywords: ["street food"], palette: "wheat", icon: "Flame", hot: true, motif: "mound" },
   {
     keywords: ["samosa", "pakora", "bhaji", "starter", "snack", "appetizer", "chaat", "fry", "fries"],
     palette: "amberCream",
@@ -661,11 +679,18 @@ export function foodArtFor(
   name: string,
   cuisinesOrCategory?: string | string[] | null,
   seed?: string,
+  contextFirst = false,
 ): FoodArtSpec {
   const context = Array.isArray(cuisinesOrCategory)
     ? cuisinesOrCategory.join(" ")
     : (cuisinesOrCategory ?? "");
-  const rule = ruleForName(name) ?? ruleForContext(context);
+  // Restaurant thumbnails (contextFirst): the cuisine decides the
+  // palette, so below-fold rows read by cuisine even when the name
+  // says otherwise ("Biryani Cafe" that serves seafood). Dish art
+  // keeps name-first, since the dish itself is the subject.
+  const rule = contextFirst
+    ? (ruleForContext(context) ?? ruleForName(name))
+    : (ruleForName(name) ?? ruleForContext(context));
   const hash = hashOf(`${seed ?? ""}|${normalize(name)}|${normalize(context)}`);
   return {
     palette: rule?.palette ?? "leaf",
@@ -726,7 +751,7 @@ export function FoodArt({
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const context = cuisines ?? category;
-  const spec = foodArtFor(name, context, seed);
+  const spec = foodArtFor(name, context, seed, Boolean(cuisines?.length));
   const palette = PALETTES[spec.palette];
   const Icon = ICONS[spec.icon] ?? UtensilsCrossed;
   const garnish = speckles(

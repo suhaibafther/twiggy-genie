@@ -293,7 +293,12 @@ export async function streamChat(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ message, token, ...(sessionId ? { session_id: sessionId } : {}) }),
   });
-  if (!res.ok || !res.body) throw new ApiError(res.status, "Chat is unavailable right now.");
+  if (!res.ok || !res.body) {
+    // Surface the server's plain message (e.g. a stale token's 401)
+    // instead of a generic blank failure, so the UI can recover.
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new ApiError(res.status, body.error ?? "Chat is unavailable right now.");
+  }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";

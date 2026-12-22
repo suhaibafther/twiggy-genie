@@ -1,8 +1,9 @@
 # Five-second test — first impression
 
 Status: **not yet run — needs 5 people** who have not seen Twiggy Genie
-before. No results are claimed until real answers are recorded below.
-Do not claim "people will stay" without this result.
+before (still not run as of the final upgrade, 2026-12-22). No results
+are claimed until real answers are recorded below. Do not claim
+"people will stay" without this result.
 
 ## What task 0 built (the thing being tested)
 

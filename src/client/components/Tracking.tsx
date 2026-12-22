@@ -1,12 +1,4 @@
-import {
-  Bike,
-  Check,
-  ChefHat,
-  ClipboardCheck,
-  PackageCheck,
-  ReceiptText,
-  XCircle,
-} from "lucide-react";
+import { Bike, Check, ChefHat, ClipboardCheck, PackageCheck, ReceiptText, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cancelOrder, listOrders, subscribeOrderEvents, trackOrder } from "../api";
 import type { Order, OrderStatus, Profile } from "../types";

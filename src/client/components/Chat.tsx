@@ -308,7 +308,7 @@ export function Chat({
           {mode ? MODE_LABELS[mode] : "Ready"}
         </span>
         {spokenReplies && (
-          <label className="check-label small">
+          <label className="check-label small speak-replies">
             <input
               type="checkbox"
               checked={speakReplies}

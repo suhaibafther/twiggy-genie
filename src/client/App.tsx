@@ -2,6 +2,7 @@ import {
   Bot,
   Compass,
   MapPin,
+  Menu as MenuIcon,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
@@ -24,6 +25,7 @@ import {
   streamChat,
   subscribeOrderEvents,
 } from "./api";
+import { BootScreen } from "./components/Boot";
 import { CartPanel } from "./components/CartPanel";
 import { Chat } from "./components/Chat";
 import { Connect } from "./components/Connect";
@@ -96,41 +98,89 @@ export function App() {
   const [sealChecked, setSealChecked] = useState(false);
   const prevItemCount = useRef<number | null>(null);
   const [cartOpenMobile, setCartOpenMobile] = useState(false);
+  // M1: at phone widths the nav lives in a menu sheet under one
+  // header bar (logo, city, Menu); desktop keeps the inline nav.
+  const [navOpen, setNavOpen] = useState(false);
   const nextId = useRef(1);
 
+  // S8: a stale bearer token must never leave a blank or silently
+  // reset screen. Recovery drops the dead token/chat session, starts
+  // a fresh guest session, and says so in a visible notice.
+  const recoveringRef = useRef(false);
+  const recoverSession = useCallback(async () => {
+    if (recoveringRef.current) return;
+    recoveringRef.current = true;
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(ORDER_KEY);
+    setOrderId(null);
+    setClaspClosed(false);
+    try {
+      const created = await createSession({ diet: "veg", allergens: [], city: "Chennai", budget: 1000 });
+      localStorage.setItem(TOKEN_KEY, created.token);
+      setToken(created.token);
+      setProfile(created.profile);
+      setCart(await getCart(created.token));
+      setNotice(
+        "Your session expired, so we started a new one. Nothing was ordered. Please check your profile, diet and allergies before ordering.",
+      );
+    } catch {
+      setToken(null);
+      setProfile(null);
+      setNotice("Your session expired and we could not start a new one. Nothing was ordered. Please reload.");
+    } finally {
+      recoveringRef.current = false;
+    }
+  }, []);
+
   // Session boot: reuse the stored token, else create a guest session.
+  // A stored token the server rejects (401) is an expired session and
+  // recovers with a clear notice; a network failure keeps the token
+  // and shows the boot error instead of silently replacing the user.
   useEffect(() => {
     let cancelled = false;
     const boot = async () => {
       const stored = localStorage.getItem(TOKEN_KEY);
-      try {
-        if (stored) {
-          const [{ profile: p }, c] = await Promise.all([getProfile(stored), getCart(stored)]);
-          if (cancelled) return;
-          setToken(stored);
-          setProfile(p);
-          setCart(c);
-          return;
-        }
-        throw new ApiError(401, "No session yet.");
-      } catch {
+      if (!stored) {
         const created = await createSession({ diet: "veg", allergens: [], city: "Chennai", budget: 1000 });
         if (cancelled) return;
         localStorage.setItem(TOKEN_KEY, created.token);
         setToken(created.token);
         setProfile(created.profile);
         setCart(await getCart(created.token));
+        return;
+      }
+      try {
+        const [{ profile: p }, c] = await Promise.all([getProfile(stored), getCart(stored)]);
+        if (cancelled) return;
+        setToken(stored);
+        setProfile(p);
+        setCart(c);
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          if (!cancelled) await recoverSession();
+          return;
+        }
+        throw err;
       }
     };
     boot().catch(() => setNotice("Could not reach the Twiggy Genie server. Is it running?"));
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [recoverSession]);
 
-  const showError = useCallback((err: unknown) => {
-    setNotice(err instanceof Error ? err.message : "Something went wrong. Nothing was ordered.");
-  }, []);
+  const showError = useCallback(
+    (err: unknown) => {
+      if (err instanceof ApiError && err.status === 401) {
+        setNotice("Your session expired, so we are starting a new one. Nothing was ordered.");
+        void recoverSession();
+        return;
+      }
+      setNotice(err instanceof Error ? err.message : "Something went wrong. Nothing was ordered.");
+    },
+    [recoverSession],
+  );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll to top on screen change
   useEffect(() => {
@@ -140,6 +190,15 @@ export function App() {
   useEffect(() => {
     document.title = SCREEN_TITLES[screen];
   }, [screen]);
+
+  useEffect(() => {
+    if (!navOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setNavOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navOpen]);
 
   const cartAction = useCallback(
     async (action: (t: string) => Promise<Cart>) => {
@@ -166,17 +225,23 @@ export function App() {
     async (message: string) => {
       if (!token || sending) return;
       setSending(true);
-      setClaspClosed(false);
       const userMsg: ChatMessage = { id: nextId.current++, role: "user", text: message, toolCalls: [] };
       const genieId = nextId.current++;
       setMessages((m) => [...m, userMsg, { id: genieId, role: "genie", text: "", toolCalls: [] }]);
       const patch = (fn: (m: ChatMessage) => ChatMessage) =>
         setMessages((all) => all.map((m) => (m.id === genieId ? fn(m) : m)));
+      // Phase 6 delight: the cart tiffin closes and seals on preview,
+      // opens again on any edit, and stays shut once ordered.
+      let sawPreview = false;
+      let sawEdit = false;
       try {
         const done = await streamChat(token, localStorage.getItem(SESSION_KEY), message, {
           onMode: setMode,
-          onToolCall: (call) =>
-            patch((m) => ({ ...m, toolCalls: [...m.toolCalls, { ...call, id: nextId.current++ }] })),
+          onToolCall: (call) => {
+            if (call.name === "preview_order") sawPreview = true;
+            if (["add_to_cart", "set_quantity", "cancel_order"].includes(call.name)) sawEdit = true;
+            patch((m) => ({ ...m, toolCalls: [...m.toolCalls, { ...call, id: nextId.current++ }] }));
+          },
           onText: (text) => patch((m) => ({ ...m, text: m.text + text })),
         });
         if (done.session_id) localStorage.setItem(SESSION_KEY, done.session_id);
@@ -189,6 +254,8 @@ export function App() {
           setClaspClosed(true);
           patch((m) => ({ ...m, orderId: done.order_id }));
         }
+        if (done.order_id || sawPreview) setClaspClosed(true);
+        else if (sawEdit || /cancelled that preview/.test(done.reply ?? "")) setClaspClosed(false);
         if (done.session_expired) {
           setNotice(
             "Your previous chat session expired, so Genie started a new one. Your cart is unchanged.",
@@ -197,7 +264,10 @@ export function App() {
       } catch (err) {
         patch((m) => ({
           ...m,
-          text: "I could not reach the server, so nothing was ordered. Please try again.",
+          text:
+            err instanceof ApiError && err.status === 401
+              ? "Your session expired, so nothing was ordered. We started a new session — please send that again."
+              : "I could not reach the server, so nothing was ordered. Please try again.",
         }));
         showError(err);
       } finally {
@@ -264,12 +334,7 @@ export function App() {
   }, [sendChat]);
 
   if (!token || !profile) {
-    return (
-      <main className="boot">
-        <h1>Twiggy Genie</h1>
-        <p role="status">{notice ?? "Setting up your session…"}</p>
-      </main>
-    );
+    return <BootScreen notice={notice} />;
   }
 
   const itemCount = cart.items.reduce((sum, i) => sum + i.quantity, 0);
@@ -290,7 +355,10 @@ export function App() {
       type="button"
       className={screen === target ? "nav-btn active" : "nav-btn"}
       aria-current={screen === target ? "page" : undefined}
-      onClick={() => setScreen(target)}
+      onClick={() => {
+        setScreen(target);
+        setNavOpen(false);
+      }}
     >
       <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
       {label}
@@ -306,7 +374,10 @@ export function App() {
         <button
           type="button"
           className="wordmark"
-          onClick={() => setScreen("home")}
+          onClick={() => {
+            setScreen("home");
+            setNavOpen(false);
+          }}
           aria-label="Twiggy Genie home"
         >
           {/* Single source mark: public/brand/logo.svg (tiffin + leaf,
@@ -317,7 +388,10 @@ export function App() {
         <button
           type="button"
           className="diet-chip"
-          onClick={() => setScreen("profile")}
+          onClick={() => {
+            setScreen("profile");
+            setNavOpen(false);
+          }}
           aria-label={`${profile.city} — delivering to ${profile.address}. Edit your profile, diet and allergies.`}
         >
           {/* City only (creative task 2): diet and allergies live on
@@ -326,7 +400,21 @@ export function App() {
           <MapPin size={16} strokeWidth={1.75} aria-hidden="true" />
           <span className="diet-chip-city">{profile.city}</span>
         </button>
-        <nav className="app-nav" aria-label="Main">
+        <button
+          type="button"
+          className="menu-sheet-btn"
+          aria-expanded={navOpen}
+          aria-controls="main-nav"
+          onClick={() => setNavOpen((open) => !open)}
+        >
+          {navOpen ? (
+            <X size={20} strokeWidth={1.75} aria-hidden="true" />
+          ) : (
+            <MenuIcon size={20} strokeWidth={1.75} aria-hidden="true" />
+          )}
+          Menu
+        </button>
+        <nav id="main-nav" className={navOpen ? "app-nav open" : "app-nav"} aria-label="Main">
           {navButton("home", "Restaurants", UtensilsCrossed)}
           {navButton("tracking", "Track", MapPin)}
           {navButton("group", "Group", Users)}
@@ -336,7 +424,10 @@ export function App() {
             type="button"
             className={screen === "chat" ? "ask-genie active" : "ask-genie"}
             aria-current={screen === "chat" ? "page" : undefined}
-            onClick={() => setScreen("chat")}
+            onClick={() => {
+              setScreen("chat");
+              setNavOpen(false);
+            }}
           >
             <Sparkles size={20} strokeWidth={1.75} aria-hidden="true" /> Ask Genie
           </button>

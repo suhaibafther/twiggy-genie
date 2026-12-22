@@ -62,8 +62,21 @@ export function CartPanel({
           <ul className="cart-items">
             {cart.items.map((item) => (
               <li key={item.dish_id}>
-                <FoodArt name={item.name} imageUrl={item.image_url} seed={item.dish_id} variant="thumb" />
-                <span className="cart-item-name">{item.name}</span>
+                <FoodArt
+                  name={item.name}
+                  category={item.category}
+                  imageUrl={item.image_url}
+                  seed={item.dish_id}
+                  variant="thumb"
+                />
+                <span className="cart-item-name">
+                  {item.name}
+                  <span className="cart-item-variant muted small">
+                    {[item.category, item.restaurant_name, `${rupees(item.unit_price)} each`]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </span>
                 <Stepper
                   quantity={item.quantity}
                   label={item.name}
@@ -115,7 +128,10 @@ export function CartPanel({
           </button>
           <p className="muted small cart-assurance">
             <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" /> {itemCount} item
-            {itemCount === 1 ? "" : "s"}. Nothing is ordered until you preview and reply yes.
+            {itemCount === 1 ? "" : "s"}.{" "}
+            {claspClosed
+              ? "Preview sealed. Nothing is ordered until you say yes."
+              : "Nothing is ordered until you say yes."}
           </p>
           <button
             type="button"

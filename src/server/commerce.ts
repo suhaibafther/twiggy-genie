@@ -238,6 +238,11 @@ export interface CartView {
   items: {
     dish_id: string;
     name: string;
+    /** Category/variant + restaurant per line: the official catalog
+     *  has same-name dishes with different ids/prices in one
+     *  restaurant, and the cart must be able to tell them apart. */
+    category: string;
+    restaurant_name: string;
     quantity: number;
     unit_price: number;
     line_total: number;
@@ -585,6 +590,8 @@ export class Commerce {
         return {
           dish_id: dish.id,
           name: dish.name,
+          category: dish.category,
+          restaurant_name: this.restaurantById(dish.restaurantId).name,
           quantity: item.quantity,
           unit_price: dish.price,
           line_total: dish.price * item.quantity,
